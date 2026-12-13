@@ -1,12 +1,12 @@
 {
-  "name": "paseo-luma",
+  "name": "paseo-luma-plus",
   "version": "0.2.1",
   "private": true,
   "description": "Adds animated lighting to the agent composer and interactive gradient backgrounds to New workspace in Paseo.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/helloduke-live/paseo-luma.git"
+    "url": "git+https://github.com/jamescl604/paseo-luma.git"
   },
   "files": [
     "paseo-plugin.json",

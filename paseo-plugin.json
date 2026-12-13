@@ -1,15 +1,15 @@
 {
-  "id": "paseo-luma",
-  "name": "Luma",
+  "id": "paseo-luma-plus",
+  "name": "Luma Plus",
   "icon": "assets/icon.png",
-  "description": "Adds animated lighting to the agent composer and interactive gradient backgrounds to New workspace in Paseo.",
+  "description": "A customization of Luma with composer pill layering and personalized appearance defaults.",
   "requirements": {
     "paseo": ">=0.18.2"
   },
   "translations": {
     "zh-CN": {
-      "name": "Luma",
-      "description": "为 Paseo 的 Agent 输入框添加流光描边与光晕，并在新工作区显示可互动的渐变背景。",
+      "name": "Luma Plus",
+      "description": "带有输入框胶囊层级修复和个性化外观默认值的 Luma 定制版。",
       "media": [
         "marketplace/screenshots/new-workspace.png",
         "marketplace/screenshots/composer.png",

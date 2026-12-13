@@ -32,15 +32,16 @@ export const appearance = defineSettings({
       .parse(migrated);
     return { ...rest, playback: motion ? "system" : "off" };
   },
+  // Captured from paseo-luma appearance v4 on 2026-12-13 for the personal fork.
   schema: z.object({
-    palette: z.enum(paletteIds).default("aurora"),
+    palette: z.enum(paletteIds).default("lagoon"),
     workspaceGradient: z.enum(gradientIds).default("linked"),
     draftBackground: z.boolean().default(true),
     glow: z.boolean().default(true),
     rim: z.boolean().default(true),
-    playback: z.enum(playbackIds).default("system"),
-    effect: effectStyle.default("firefly"),
-    strength: z.enum(strengthIds).default("medium"),
+    playback: z.enum(playbackIds).default("on"),
+    effect: effectStyle.default("curtain"),
+    strength: z.enum(strengthIds).default("bright"),
     speed: z.enum(speedIds).default("normal"),
   }),
 });
