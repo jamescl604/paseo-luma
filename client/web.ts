@@ -42,6 +42,8 @@ interface Layer {
 declare const getComputedStyle: (node: Layer) => {
   borderTopLeftRadius: string;
   borderTopWidth: string;
+  position: string;
+  zIndex: string;
 };
 declare const MutationObserver: new (fn: () => void) => {
   observe(node: Layer, options: object): void;
@@ -130,10 +132,20 @@ function mountOptics(
   values: ComposerAppearance,
   moving: boolean,
   lane: Layer | null = null,
+  pillLayer: Layer | null = null,
 ) {
   const doc = card.ownerDocument,
     colors = palettes[values.palette],
     power = intensity[values.strength];
+  // Track pills paint before Luma's upward glow unless their overlay gets an explicit layer.
+  const pillPosition = pillLayer?.style.position ?? "";
+  const pillZIndex = pillLayer?.style.zIndex ?? "";
+  if (pillLayer) {
+    if (getComputedStyle(pillLayer).position === "static")
+      pillLayer.style.position = "relative";
+    const currentZIndex = Number.parseInt(getComputedStyle(pillLayer).zIndex, 10);
+    pillLayer.style.zIndex = String(Number.isFinite(currentZIndex) ? Math.max(currentZIndex, 1) : 1);
+  }
   function canvas(parent: Layer, layer: string, inset: string, width: string, height: string) {
     const el = doc.createElement("canvas");
     el.setAttribute("aria-hidden", "true");
@@ -381,6 +393,10 @@ function mountOptics(
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
     surface?.remove();
     rim?.remove();
+    if (pillLayer) {
+      pillLayer.style.position = pillPosition;
+      pillLayer.style.zIndex = pillZIndex;
+    }
   }
   return {
     dispose,
@@ -406,6 +422,15 @@ export function decoratePreview(
 
 const inputSelector = '[data-testid="message-input-root"]';
 const trackSelector = '[data-testid="composer-track-scroll"]';
+
+function trackStackingLayer(track: Layer | null, boundary: Layer | null) {
+  let layer: Layer | null = track;
+  while (layer && layer !== boundary) {
+    if (getComputedStyle(layer).position === "absolute") return layer;
+    layer = layer.parentElement;
+  }
+  return track;
+}
 
 // Bind only the input sharing this particular pill's composer track. A split workspace can
 // contain multiple conversations, including two views of one agent.
@@ -457,6 +482,7 @@ export function decorateComposer(view: View | null, values: ComposerAppearance) 
             values,
             moving,
             root.closest('[data-chat-rail-lane="true"]') ?? pane,
+            trackStackingLayer(track, region),
           )
         : undefined;
   }
