@@ -15,7 +15,13 @@ import {
 interface Layer {
   parentElement: Layer | null;
   clientLeft: number;
-  getBoundingClientRect(): { left: number; top: number; width: number; right: number };
+  getBoundingClientRect(): {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    right: number;
+  };
   addEventListener(
     name: "pointermove" | "pointerleave" | "click",
     fn: (sample: PointerSample) => void,
@@ -40,6 +46,7 @@ interface Layer {
   setAttribute(name: string, value: string): void;
 }
 declare const getComputedStyle: (node: Layer) => {
+  backgroundColor: string;
   borderTopLeftRadius: string;
   borderTopWidth: string;
   position: string;
@@ -138,9 +145,8 @@ function mountOptics(
   const doc = card.ownerDocument,
     colors = palettes[values.palette],
     power = intensity[values.strength];
-  // Keep Luma's paint beneath the pill row and soften the halo immediately behind it.
-  // The pill controls remain transparent enough to show their own theme surface, while the
-  // backdrop filter prevents the bright shader from washing out their labels.
+  // Keep Luma's paint beneath the pill row, soften the halo immediately behind it, and give
+  // each native pill surface the composer's opaque color so the shader cannot tint its label.
   const pillPosition = pillLayer?.style.position ?? "";
   const pillZIndex = pillLayer?.style.zIndex ?? "";
   const pillIsolation = pillLayer?.style.isolation ?? "";
@@ -160,6 +166,42 @@ function mountOptics(
     pillBackdrop.style.backdropFilter = "blur(10px) saturate(0.68) brightness(0.62)";
     pillBackdrop.style.webkitBackdropFilter = "blur(10px) saturate(0.68) brightness(0.62)";
   }
+  const composerSurface = solidColor(getComputedStyle(card).backgroundColor);
+  const pillSurface =
+    composerSurface === "rgba(0, 0, 0, 0)" || composerSurface === "transparent"
+      ? "rgb(20, 23, 27)"
+      : composerSurface;
+  const pillSurfaceStyles = new Map<
+    Layer,
+    { backgroundColor: string; backgroundImage: string }
+  >();
+  function refreshPillSurfaces() {
+    if (!pillBackdrop) return;
+    const surfaces = new Set<Layer>();
+    for (const control of Array.from(pillBackdrop.querySelectorAll('[role="button"]'))) {
+      surfaces.add(control);
+      for (const child of Array.from(control.querySelectorAll("*"))) {
+        const style = getComputedStyle(child);
+        const bounds = child.getBoundingClientRect();
+        if (
+          parseFloat(style.borderTopLeftRadius) >= 8 &&
+          bounds.width >= 32 &&
+          bounds.height >= 18
+        )
+          surfaces.add(child);
+      }
+    }
+    for (const surface of surfaces) {
+      if (!pillSurfaceStyles.has(surface))
+        pillSurfaceStyles.set(surface, {
+          backgroundColor: surface.style.backgroundColor ?? "",
+          backgroundImage: surface.style.backgroundImage ?? "",
+        });
+      surface.style.backgroundColor = pillSurface;
+      surface.style.backgroundImage = "none";
+    }
+  }
+  refreshPillSurfaces();
   function canvas(parent: Layer, layer: string, inset: string, width: string, height: string) {
     const el = doc.createElement("canvas");
     el.setAttribute("aria-hidden", "true");
@@ -418,9 +460,14 @@ function mountOptics(
       pillBackdrop.style.backdropFilter = pillBackdropFilter;
       pillBackdrop.style.webkitBackdropFilter = pillWebkitBackdropFilter;
     }
+    for (const [surface, styles] of pillSurfaceStyles) {
+      surface.style.backgroundColor = styles.backgroundColor;
+      surface.style.backgroundImage = styles.backgroundImage;
+    }
   }
   return {
     dispose,
+    refreshPillSurfaces,
     setMoving(next: boolean) {
       if (moving === next) return;
       moving = next;
@@ -428,6 +475,11 @@ function mountOptics(
       sync();
     },
   };
+}
+
+function solidColor(value: string) {
+  const rgb = value.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[\d.]+)?\)$/);
+  return rgb ? `rgb(${rgb[1]}, ${rgb[2]}, ${rgb[3]})` : value;
 }
 
 // The settings preview owns both views, so it can mount the composer renderer directly.
@@ -492,6 +544,7 @@ export function decorateComposer(view: View | null, values: ComposerAppearance) 
         }
       }
     }
+    optics?.refreshPillSurfaces();
     if (current === card) return;
     optics?.dispose();
     current = card;
