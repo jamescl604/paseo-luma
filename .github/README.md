@@ -6,7 +6,8 @@
 
 This branch keeps Luma's composer lighting and New workspace animation with these personal changes.
 
-- The composer pill row paints above Luma's animated glow.
+- The composer pill row paints above Luma's animated glow, with a local backdrop filter that
+  keeps the bright shader from washing out the controls.
 - The initial appearance matches the saved `paseo-luma` settings captured on 2026-12-13.
 - The runtime ID is `paseo-luma-plus`, so this fork can use separate settings from the original plugin.
 

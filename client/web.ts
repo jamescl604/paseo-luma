@@ -133,18 +133,32 @@ function mountOptics(
   moving: boolean,
   lane: Layer | null = null,
   pillLayer: Layer | null = null,
+  pillBackdrop: Layer | null = null,
 ) {
   const doc = card.ownerDocument,
     colors = palettes[values.palette],
     power = intensity[values.strength];
-  // Track pills paint before Luma's upward glow unless their overlay gets an explicit layer.
+  // Keep Luma's paint beneath the pill row and soften the halo immediately behind it.
+  // The pill controls remain transparent enough to show their own theme surface, while the
+  // backdrop filter prevents the bright shader from washing out their labels.
   const pillPosition = pillLayer?.style.position ?? "";
   const pillZIndex = pillLayer?.style.zIndex ?? "";
+  const pillIsolation = pillLayer?.style.isolation ?? "";
   if (pillLayer) {
     if (getComputedStyle(pillLayer).position === "static")
       pillLayer.style.position = "relative";
     const currentZIndex = Number.parseInt(getComputedStyle(pillLayer).zIndex, 10);
-    pillLayer.style.zIndex = String(Number.isFinite(currentZIndex) ? Math.max(currentZIndex, 1) : 1);
+    pillLayer.style.zIndex = String(Number.isFinite(currentZIndex) ? Math.max(currentZIndex, 2) : 2);
+    pillLayer.style.isolation = "isolate";
+  }
+  const pillBackdropPosition = pillBackdrop?.style.position ?? "";
+  const pillBackdropFilter = pillBackdrop?.style.backdropFilter ?? "";
+  const pillWebkitBackdropFilter = pillBackdrop?.style.webkitBackdropFilter ?? "";
+  if (pillBackdrop) {
+    if (getComputedStyle(pillBackdrop).position === "static")
+      pillBackdrop.style.position = "relative";
+    pillBackdrop.style.backdropFilter = "blur(10px) saturate(0.68) brightness(0.62)";
+    pillBackdrop.style.webkitBackdropFilter = "blur(10px) saturate(0.68) brightness(0.62)";
   }
   function canvas(parent: Layer, layer: string, inset: string, width: string, height: string) {
     const el = doc.createElement("canvas");
@@ -156,6 +170,7 @@ function mountOptics(
       inset,
       width,
       height,
+      zIndex: layer === "surface" || layer === "glow" ? "0" : "1",
       opacity: layer === "surface" ? "1" : String(power),
     });
     parent.prepend(el);
@@ -396,6 +411,12 @@ function mountOptics(
     if (pillLayer) {
       pillLayer.style.position = pillPosition;
       pillLayer.style.zIndex = pillZIndex;
+      pillLayer.style.isolation = pillIsolation;
+    }
+    if (pillBackdrop) {
+      pillBackdrop.style.position = pillBackdropPosition;
+      pillBackdrop.style.backdropFilter = pillBackdropFilter;
+      pillBackdrop.style.webkitBackdropFilter = pillWebkitBackdropFilter;
     }
   }
   return {
@@ -483,6 +504,7 @@ export function decorateComposer(view: View | null, values: ComposerAppearance) 
             moving,
             root.closest('[data-chat-rail-lane="true"]') ?? pane,
             trackStackingLayer(track, region),
+            track,
           )
         : undefined;
   }
