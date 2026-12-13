@@ -197,8 +197,9 @@ function mountOptics(
           backgroundColor: surface.style.backgroundColor ?? "",
           backgroundImage: surface.style.backgroundImage ?? "",
         });
-      surface.style.backgroundColor = pillSurface;
-      surface.style.backgroundImage = "none";
+      if (surface.style.backgroundColor !== pillSurface)
+        surface.style.backgroundColor = pillSurface;
+      if (surface.style.backgroundImage !== "none") surface.style.backgroundImage = "none";
     }
   }
   refreshPillSurfaces();
@@ -566,7 +567,7 @@ export function decorateComposer(view: View | null, values: ComposerAppearance) 
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["data-testid"],
+    attributeFilter: ["data-testid", "style"],
   });
   sync();
   return {
