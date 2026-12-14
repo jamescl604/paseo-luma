@@ -120,5 +120,10 @@
   "quiet": "Listening · quiet",
   "levelMeter": "Playback level and beat",
   "listening": "Listening · playback level",
-  "fluidHint": "Move the pointer around the glow to stir the colors."
+  "fluidHint": "Move the pointer around the glow to stir the colors.",
+  "shuffle": "Shuffle",
+  "allSettings": "All Luma settings",
+  "quickMusic": "Uses all Windows playback on {{host}}, including calls.",
+  "musicPaused": "Animation is paused. Check playback in Effects.",
+  "musicRunning": "Reacts while the agent runs."
 }

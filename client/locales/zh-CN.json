@@ -120,5 +120,10 @@
   "quiet": "正在监听 · 安静",
   "levelMeter": "播放音量与节拍",
   "listening": "正在监听 · 播放音量",
-  "fluidHint": "在光晕中移动指针即可搅动颜色。"
+  "fluidHint": "在光晕中移动指针即可搅动颜色。",
+  "shuffle": "随机切换",
+  "allSettings": "全部 Luma 设置",
+  "quickMusic": "使用 {{host}} 上的全部 Windows 播放声音，包括通话。",
+  "musicPaused": "动画已暂停，请检查特效中的播放设置。",
+  "musicRunning": "仅在 Agent 运行时响应。"
 }

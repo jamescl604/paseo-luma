@@ -10,7 +10,7 @@ Luma adds a moving halo and a fine illuminated border to the agent composer in P
 
 ## Try Luma Plus
 
-Open **Settings → Plugins → Luma Plus**. Height and intensity sit below the preview. The Luma shortcut above the composer is optional and hidden by default.
+On desktop and web, click **Luma** at the bottom of the sidebar. Choose an effect, shuffle to a different one or toggle **React to music** without leaving the chat. **All Luma settings** opens the full panel. You can also open **Settings → Plugins → Luma Plus**. Height and intensity sit below the preview. The Luma shortcut above the composer is optional and hidden by default.
 
 - **Effects** offers 15 styles. Try Nebula or Smoke for drifting clouds, Liquid Silk or Ocean for smooth waves, and Northern Lights or Light Beams for shafts of color. Embers, Plasma and Bokeh emphasize bright details. Move your pointer through Fluid Simulation to stir its three colors. The ten new styles require WebGL2.
 - **Colors** lets you save a custom three-color gradient or extract colors from an image.
