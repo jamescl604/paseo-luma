@@ -1,5 +1,5 @@
 import { composerFragment, composerPadding } from "./composer-field";
-import { intensity, type ComposerAppearance } from "./appearance";
+import type { ComposerAppearance } from "./appearance";
 // Positions are in CSS pixels so the dot pitch stays constant across window sizes and DPR.
 const vertex = `#version 300 es
 void main() {
@@ -161,7 +161,6 @@ export function createLightField(
   const topLeft = loc("paddingTopLeft"),
     bottomRight = loc("paddingBottomRight");
   if (values.effect !== "firefly") {
-    gl.uniform1f(loc("strength"), intensity[values.strength]);
     gl.uniform2f(loc("layers"), Number(values.glow), Number(values.rim));
   }
   ["teal", "violet", "rose"].forEach((name, index) => {

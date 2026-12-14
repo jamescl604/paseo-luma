@@ -1,7 +1,7 @@
 import { ComposerPill } from "@getpaseo/plugin/client/ui";
 import { messages } from "./messages";
 import { usePlayback } from "./motion";
-import { appearance, intensity, palettes, period } from "./appearance";
+import { appearance, paletteColors, period } from "./appearance";
 import { decorateComposer } from "./web";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Platform, StyleSheet, View } from "react-native";
@@ -19,7 +19,8 @@ export function makeLumaItem(openSettings: () => void) {
     const running = useAgent(agentId, (agent) => agent.status === "running") === true;
     const view = useRef<View>(null);
     const values = settings.status === "ready" ? settings.values : undefined;
-    const { palette, glow, glowHeight, rim, playback, effect, strength, speed } = values ?? {};
+    const palette = values && paletteColors(values);
+    const { glow, glowHeight, rim, playback, effect, strength, speed } = values ?? {};
     const moving = usePlayback(playback, running);
     const composer = useMemo(() => {
       if (
@@ -70,8 +71,8 @@ export function makeLumaItem(openSettings: () => void) {
       }, [moving, running, speed, progress]);
 
       const edge = size * 0.68;
-      const first = palette ? palettes[palette][0] : theme.colors.foregroundMuted;
-      const second = palette ? palettes[palette][1] : theme.colors.accent;
+      const first = palette ? palette[0] : theme.colors.foregroundMuted;
+      const second = palette ? palette[1] : theme.colors.accent;
       const styles = useMemo(
         () =>
           StyleSheet.create({
@@ -84,7 +85,7 @@ export function makeLumaItem(openSettings: () => void) {
               borderWidth: 1,
               borderColor: first,
               overflow: "hidden",
-              opacity: strength ? 0.45 + intensity[strength] * 0.55 : 0.6,
+              opacity: strength !== undefined ? 0.45 + (strength / 100) * 0.55 : 0.6,
             },
             facet: {
               width: "55%",

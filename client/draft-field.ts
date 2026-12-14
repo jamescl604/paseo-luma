@@ -9,7 +9,8 @@ const fragment = `#version 300 es
 precision highp float;
 uniform vec2 extent, resolution;
 uniform vec3 lamps[3], colors[3], trails[6], rings[4], foreground;
-uniform float power, phase, entrance;
+uniform float opacity, phase, entrance;
+const float power = 1.0;
 uniform bool curtain;
 uniform sampler2D atlas;
 out vec4 pixel;
@@ -95,7 +96,7 @@ void main() {
   }
   float ripple=clamp((.25*fine+.095*halo+.07*crest)*power,0.,1.);
   base=base*(1.-ripple)+vec4(hue*ripple,ripple);
-  pixel=base*(1.-ink)+vec4(inkColor*ink,ink);
+  pixel=opacity*(base*(1.-ink)+vec4(inkColor*ink,ink));
 }`;
 
 export function createDraftField(gl: GL, atlas: object, foreground: Uint8ClampedArray) {
@@ -123,7 +124,7 @@ export function createDraftField(gl: GL, atlas: object, foreground: Uint8Clamped
     setColors(
       colors: readonly string[],
       lamps: readonly string[],
-      power: number,
+      opacity: number,
       curtain: boolean,
     ) {
       for (const [uniform, stops] of [
@@ -140,7 +141,7 @@ export function createDraftField(gl: GL, atlas: object, foreground: Uint8Clamped
           );
         });
       }
-      gl.uniform1f(loc("power"), power);
+      gl.uniform1f(loc("opacity"), opacity);
       gl.uniform1i(loc("curtain"), Number(curtain));
     },
     resize(w: number, h: number, cssW: number, cssH: number) {

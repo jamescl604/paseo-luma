@@ -3,7 +3,18 @@ import { z } from "zod";
 
 export const effectIds = ["firefly", "blend", "breathe", "wave", "curtain"] as const;
 export const paletteIds = ["aurora", "dusk", "lagoon", "glacier", "gilded", "orchid"] as const;
-export const strengthIds = ["soft", "medium", "bright"] as const;
+const legacyStrength = { soft: 42, medium: 68, bright: 92 };
+const customKey = z.templateLiteral(["custom:", z.string().min(1).max(48)]);
+const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
+const savedGradient = z.object({
+  name: z.string().trim().min(1).max(48),
+  colors: z.tuple([hex, hex, hex]),
+});
+export type SavedGradient = z.output<typeof savedGradient>;
+export function gradientKey(name: string): `custom:${string}` {
+  return `custom:${name}`;
+}
+
 export const playbackIds = ["system", "on", "running", "off"] as const;
 const legacyHeights = { compact: 25, low: 50, standard: 100, tall: 150 } as const;
 export const speedIds = ["slow", "normal", "fast"] as const;
@@ -15,8 +26,16 @@ export const gradientIds = ["linked", "neon", "amber", "grove", "moon"] as const
 export const appearance = defineSettings({
   id: "appearance",
   scope: "device",
-  version: 6,
+  version: 7,
   migrate(values, fromVersion) {
+    if (fromVersion >= 1 && fromVersion <= 6) {
+      const old = z
+        .object({ strength: z.enum(["soft", "medium", "bright"]).default("bright") })
+        .passthrough()
+        .parse(values);
+      values = { ...old, strength: legacyStrength[old.strength] };
+    }
+    if (fromVersion === 6) return values;
     if (fromVersion === 5) {
       const old = z
         .object({ glowHeight: z.enum(["compact", "low", "standard", "tall"]).default("standard") })
@@ -42,8 +61,9 @@ export const appearance = defineSettings({
   },
   // Captured from paseo-luma appearance v4 on 2026-12-13 for the personal fork.
   schema: z.object({
-    palette: z.enum(paletteIds).default("lagoon"),
-    workspaceGradient: z.enum(gradientIds).default("linked"),
+    savedGradients: z.array(savedGradient).default([]),
+    palette: z.union([z.enum(paletteIds), customKey]).default("lagoon"),
+    workspaceGradient: z.union([z.enum(gradientIds), customKey]).default("linked"),
     draftBackground: z.boolean().default(true),
     showPill: z.boolean().default(false),
     glowHeight: z.number().int().min(0).max(150).default(100),
@@ -51,7 +71,7 @@ export const appearance = defineSettings({
     rim: z.boolean().default(true),
     playback: z.enum(playbackIds).default("on"),
     effect: effectStyle.default("curtain"),
-    strength: z.enum(strengthIds).default("bright"),
+    strength: z.number().int().min(0).max(100).default(92),
     speed: z.enum(speedIds).default("normal"),
   }),
 });
@@ -67,8 +87,8 @@ export const palettes = {
 } as const;
 export type ComposerAppearance = Omit<
   Appearance,
-  "draftBackground" | "workspaceGradient" | "showPill"
->;
+  "draftBackground" | "workspaceGradient" | "showPill" | "savedGradients" | "palette"
+> & { palette: readonly string[] };
 
 const workspaceColors = {
   neon: ["#45b8f6", "#8454ea", "#e971d4"],
@@ -76,12 +96,25 @@ const workspaceColors = {
   grove: ["#5aa484", "#9ac990", "#d3db9a"],
   moon: ["#465da8", "#899bcf", "#c4d3ea"],
 } as const;
-export function gradientColors(
-  gradient: Appearance["workspaceGradient"],
-  palette: Appearance["palette"],
-) {
-  return gradient === "linked" ? palettes[palette] : workspaceColors[gradient];
+export function isCustom(key: string): key is `custom:${string}` {
+  return key.startsWith("custom:");
+}
+function savedColors(key: string, values: Appearance) {
+  return values.savedGradients.find((g) => gradientKey(g.name) === key)?.colors ?? palettes.lagoon;
+}
+export function paletteColors(values: Appearance) {
+  return isCustom(values.palette) ? savedColors(values.palette, values) : palettes[values.palette];
+}
+export function gradientColors(gradient: Appearance["workspaceGradient"], values: Appearance) {
+  if (isCustom(gradient)) return savedColors(gradient, values);
+  return gradient === "linked" ? paletteColors(values) : workspaceColors[gradient];
+}
+export function savedOptions(values: Appearance) {
+  return values.savedGradients.map(({ name, colors }) => ({
+    value: gradientKey(name),
+    label: name,
+    colors,
+  }));
 }
 
-export const intensity = { soft: 0.42, medium: 0.68, bright: 0.92 } as const;
 export const period = { slow: 11000, normal: 7000, fast: 3600 } as const;

@@ -39,11 +39,6 @@
     "gilded": "Gilded · copper, amber, gold",
     "orchid": "Orchid · violet, lilac, rose"
   },
-  "strength": {
-    "soft": "Soft",
-    "medium": "Standard",
-    "bright": "Bright"
-  },
   "playback": {
     "system": "Follow system",
     "on": "Always animate",
@@ -72,5 +67,19 @@
   "agentPalette": "Agent palette",
   "workspacePreview": "New workspace preview",
   "workspaceOff": "Interactive background is off",
-  "webglUnavailable": "WebGL2 is unavailable on this device"
+  "webglUnavailable": "WebGL2 is unavailable on this device",
+  "newGradient": "New gradient",
+  "editGradient": "Edit gradient",
+  "gradientName": "Gradient name",
+  "stop": "Color",
+  "fromImage": "Pick from image",
+  "reverse": "Reverse colors",
+  "imageHint": "Images stay on this device. Adjust the three colors before saving.",
+  "imageFailed": "Choose a readable PNG, JPEG, WebP or AVIF with visible pixels.",
+  "duplicate": "That gradient name is already in use.",
+  "invalidHex": "Enter six hex digits, such as #48C6A0.",
+  "saveGradient": "Save and apply",
+  "cancel": "Cancel",
+  "confirmDelete": "Confirm deletion",
+  "deleteGradient": "Delete"
 }

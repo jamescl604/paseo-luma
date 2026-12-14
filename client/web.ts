@@ -3,13 +3,7 @@ import { composerPadding } from "./composer-field";
 import { createLightField } from "./light-field";
 import { Platform } from "react-native";
 import type { View } from "react-native";
-import {
-  intensity,
-  palettes,
-  period,
-  type Appearance,
-  type ComposerAppearance,
-} from "./appearance";
+import { period, type Appearance, type ComposerAppearance } from "./appearance";
 
 // This is the plugin's web adapter. Keep DOM types out of the native bundle and TS configuration.
 interface Layer {
@@ -40,6 +34,8 @@ interface Layer {
     createElement(name: "input"): Layer & {
       value: string;
       disabled: boolean;
+      files?: ArrayLike<unknown>;
+      click(): void;
       oninput: () => void;
       onchange: () => void;
     };
@@ -73,6 +69,7 @@ interface Gradient {
   addColorStop(offset: number, color: string): void;
 }
 interface CanvasContext {
+  drawImage(image: unknown, x: number, y: number, w: number, h: number): void;
   fillStyle: string;
   font: string;
   textBaseline: string;
@@ -135,6 +132,7 @@ declare const ResizeObserver: new (cb: () => void) => {
   disconnect(): void;
 };
 declare const window: {
+  createImageBitmap(file: unknown): Promise<{ close(): void }>;
   performance: { now(): number };
   devicePixelRatio: number;
   requestAnimationFrame(cb: (time: number) => void): number;
@@ -150,8 +148,8 @@ function mountOptics(
   pills?: { track: Layer; colors: PillColors },
 ) {
   const doc = card.ownerDocument,
-    colors = palettes[values.palette],
-    power = intensity[values.strength];
+    colors = values.palette;
+  let power = values.strength / 100;
   function canvas(parent: Layer, layer: string, inset: string, width: string, height: string) {
     const el = doc.createElement("canvas");
     el.setAttribute("aria-hidden", "true");
@@ -163,7 +161,7 @@ function mountOptics(
       width,
       height,
       zIndex: layer === "surface" || layer === "glow" ? "0" : "1",
-      opacity: layer === "surface" ? "1" : String(power),
+      opacity: String(power),
     });
     parent.prepend(el);
     return el;
@@ -417,6 +415,12 @@ function mountOptics(
   }
   return {
     dispose,
+    setIntensity(percent: number) {
+      power = percent / 100;
+      if (surface) surface.style.opacity = String(power);
+      if (rim) rim.style.opacity = String(power);
+      sync();
+    },
     setHeight(height: number) {
       glowHeight = height;
       sync();
@@ -431,10 +435,11 @@ function mountOptics(
 }
 
 // Use a native range for keyboard and touch support. Only commit on release.
-export function mountGlowSlider(
+export function mountSlider(
   view: View | null,
   label: string,
   accent: string,
+  max: number,
   preview: (height: number) => void,
   commit: (height: number) => void,
 ) {
@@ -443,7 +448,7 @@ export function mountGlowSlider(
   const input = host.ownerDocument.createElement("input");
   input.setAttribute("type", "range");
   input.setAttribute("min", "0");
-  input.setAttribute("max", "150");
+  input.setAttribute("max", String(max));
   input.setAttribute("step", "1");
   input.setAttribute("aria-label", label);
   Object.assign(input.style, { width: "100%", height: "32px", margin: "0", accentColor: accent });
@@ -693,7 +698,7 @@ function makeGlyphAtlas(doc: Layer["ownerDocument"], foreground: string) {
 export function decorateDraft(
   view: View | null,
   context: "draft" | "new-workspace",
-  palette: Appearance["palette"],
+  palette: readonly string[],
   lamps: readonly string[],
   strength: Appearance["strength"],
   speed: Appearance["speed"],
@@ -737,7 +742,7 @@ export function mountDraftField(
     moving = false;
   let lighting:
     | {
-        palette: Appearance["palette"];
+        palette: readonly string[];
         lamps: readonly string[];
         strength: Appearance["strength"];
         curtain: boolean;
@@ -778,9 +783,9 @@ export function mountDraftField(
       const atlas = gl && makeGlyphAtlas(doc, foreground);
       renderer = gl && atlas ? createDraftField(gl, atlas.canvas, atlas.ink) : null;
       renderer?.setColors(
-        palettes[lighting.palette],
+        lighting.palette,
         lighting.lamps,
-        intensity[lighting.strength],
+        lighting.strength / 100,
         lighting.curtain,
       );
       onAvailability?.(Boolean(renderer));
@@ -874,7 +879,7 @@ export function mountDraftField(
   canvas.addEventListener("webglcontextrestored", restored);
   return {
     update(
-      palette: Appearance["palette"],
+      palette: readonly string[],
       lamps: readonly string[],
       strength: Appearance["strength"],
       speed: Appearance["speed"],
@@ -889,7 +894,7 @@ export function mountDraftField(
         lighting.curtain !== curtain
       ) {
         lighting = { palette, lamps, strength, curtain };
-        renderer?.setColors(palettes[palette], lamps, intensity[strength], curtain);
+        renderer?.setColors(palette, lamps, strength / 100, curtain);
       }
       pace = period[speed] / period.normal;
       if (animate !== moving) {
@@ -926,4 +931,107 @@ export function mountDraftField(
       canvas.remove();
     },
   };
+}
+
+export function mountColorPicker(view: View | null, label: string, onPick: (hex: string) => void) {
+  if (Platform.OS !== "web" || !view) return;
+  const host = view as unknown as Layer;
+  const input = host.ownerDocument.createElement("input");
+  input.setAttribute("type", "color");
+  input.setAttribute("aria-label", label);
+  Object.assign(input.style, {
+    width: "100%",
+    height: "36px",
+    cursor: "pointer",
+    background: "transparent",
+    border: "none",
+    padding: "0",
+  });
+  input.oninput = () => onPick(input.value);
+  host.prepend(input);
+  return {
+    update(hex: string) {
+      if (input.value !== hex) input.value = hex;
+    },
+    dispose() {
+      input.remove();
+    },
+  };
+}
+
+// Quantize a small local sample. Seed with the most common tone, then favor
+// distinct, well represented accents. Ignore transparent pixels.
+export function imagePalette(data: Uint8ClampedArray) {
+  const bins = new Map<number, number[]>();
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    const key = (data[i] >> 4) * 256 + (data[i + 1] >> 4) * 16 + (data[i + 2] >> 4);
+    const b = bins.get(key) ?? [0, 0, 0, 0];
+    for (let c = 0; c < 3; c++) b[c] += data[i + c];
+    b[3]++;
+    bins.set(key, b);
+  }
+  const points = Array.from(bins.values(), (b) => ({
+    count: b[3],
+    rgb: b.slice(0, 3).map((n) => n / b[3]),
+  }));
+  if (!points.length) throw Error("Empty image");
+  const distance = (a: number[], b: number[]) => a.reduce((n, v, i) => n + (v - b[i]) ** 2, 0);
+  let centers: number[][] = [];
+  while (centers.length < 3) {
+    let best = -1,
+      choice = points[0].rgb;
+    for (const p of points) {
+      const score = centers.length
+        ? Math.sqrt(p.count) * Math.min(...centers.map((c) => distance(c, p.rgb)))
+        : p.count;
+      if (score > best) {
+        best = score;
+        choice = p.rgb;
+      }
+    }
+    centers.push(choice);
+  }
+  for (let pass = 0; pass < 8; pass++) {
+    const sums = centers.map(() => [0, 0, 0, 0]);
+    for (const p of points) {
+      const ds = centers.map((c) => distance(c, p.rgb));
+      const sum = sums[ds.indexOf(Math.min(...ds))];
+      for (let i = 0; i < 3; i++) sum[i] += p.rgb[i] * p.count;
+      sum[3] += p.count;
+    }
+    centers = sums.map((sum, i) => (sum[3] ? sum.slice(0, 3).map((v) => v / sum[3]) : centers[i]));
+  }
+  const luma = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return centers
+    .sort((a, b) => luma(a) - luma(b))
+    .map((c) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join(""));
+}
+
+export function chooseImage(view: View | null, result: (colors: string[] | null) => void) {
+  if (Platform.OS !== "web" || !view) return;
+  const doc = (view as unknown as Layer).ownerDocument;
+  const file = doc.createElement("input");
+  file.setAttribute("type", "file");
+  file.setAttribute("accept", "image/jpeg,image/png,image/webp,image/avif");
+  file.onchange = async () => {
+    const source = file.files?.[0];
+    if (!source) return;
+    try {
+      const bitmap = await window.createImageBitmap(source);
+      try {
+        const canvas = doc.createElement("canvas");
+        canvas.width = canvas.height = 96;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw Error("Canvas unavailable");
+        ctx.drawImage(bitmap, 0, 0, 96, 96);
+        result(imagePalette(ctx.getImageData(0, 0, 96, 96).data));
+      } finally {
+        bitmap.close();
+      }
+    } catch {
+      result(null);
+    }
+  };
+  file.click();
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { View, StyleSheet } from "react-native";
 import { type PluginHostProps, useComposer, useSettings } from "@getpaseo/plugin/client";
-import { appearance, gradientColors } from "./appearance";
+import { appearance, gradientColors, paletteColors } from "./appearance";
 import { usePlayback } from "./motion";
 import { decorateDraft } from "./web";
 
@@ -29,16 +29,14 @@ function FieldAnchor({
   const values = settings.status === "ready" ? settings.values : undefined;
   const enabled = values?.draftBackground;
   const curtain = values?.effect === "curtain";
-  const { palette, strength, speed, playback } = values ?? {};
+  const palette = values && paletteColors(values);
+  const { strength, speed, playback } = values ?? {};
   const lamps =
     values &&
-    gradientColors(
-      context === "new-workspace" ? values.workspaceGradient : "linked",
-      values.palette,
-    );
+    gradientColors(context === "new-workspace" ? values.workspaceGradient : "linked", values);
   const moving = usePlayback(context === "new-workspace" ? "on" : playback);
   useEffect(() => {
-    if (enabled && palette && lamps && strength && speed)
+    if (enabled && palette && lamps && strength !== undefined && speed)
       return decorateDraft(
         ref.current,
         context,

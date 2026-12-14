@@ -39,11 +39,6 @@
     "gilded": "流金 · 铜金琥珀",
     "orchid": "幽兰 · 兰紫玫粉"
   },
-  "strength": {
-    "soft": "柔和",
-    "medium": "标准",
-    "bright": "明亮"
-  },
   "playback": {
     "system": "跟随系统",
     "on": "始终播放",
@@ -72,5 +67,19 @@
   "agentPalette": "Agent 配色",
   "workspacePreview": "新工作区预览",
   "workspaceOff": "新对话互动背景已关闭",
-  "webglUnavailable": "当前设备无法使用 WebGL2"
+  "webglUnavailable": "当前设备无法使用 WebGL2",
+  "newGradient": "新建渐变",
+  "editGradient": "编辑渐变",
+  "gradientName": "渐变名称",
+  "stop": "颜色",
+  "fromImage": "从图片提取",
+  "reverse": "反转颜色",
+  "imageHint": "图片仅在本机处理。保存前可调整三种颜色。",
+  "imageFailed": "请选择包含可见像素的 PNG、JPEG、WebP 或 AVIF 图片。",
+  "duplicate": "渐变名称已存在。",
+  "invalidHex": "请输入六位十六进制颜色值，例如 #48C6A0。",
+  "saveGradient": "保存并应用",
+  "cancel": "取消",
+  "confirmDelete": "确认删除",
+  "deleteGradient": "删除"
 }

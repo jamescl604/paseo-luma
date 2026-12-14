@@ -72,7 +72,7 @@ vec4 material(vec2 p, vec2 uv) {
 
 const output = `
 uniform vec2 paddingTopLeft, paddingBottomRight, layers;
-uniform float cornerRadius, strength;
+uniform float cornerRadius;
 void main() {
   vec2 p = vec2(gl_FragCoord.x/resolution.x, 1.-gl_FragCoord.y/resolution.y)*extent;
   vec2 size = extent-paddingTopLeft-paddingBottomRight;
@@ -110,7 +110,7 @@ void main() {
   float reflection = exp(-length(p-cursor)*.021);
   float rim = layers.y * stroke * clamp(.16 + light.a*.88 + reflection*.55,0.,1.);
   vec3 rimColor = mix(light.rgb, vec3(.98,.98,1.), .12+.67*reflection);
-  vec4 color = strength * vec4(rimColor*rim + light.rgb*halo*(1.-rim), rim+halo*(1.-rim));
+  vec4 color = vec4(rimColor*rim + light.rgb*halo*(1.-rim), rim+halo*(1.-rim));
   // Dither the final premultiplied values at framebuffer pixel scale. The same
   // threshold for RGB and alpha keeps dark gradients smooth and transparent black exact.
   pixel = floor(clamp(color,0.,1.)*255.+hash(gl_FragCoord.xy))/255.;

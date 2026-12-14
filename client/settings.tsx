@@ -2,6 +2,7 @@ import { usePlayback } from "./motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation, useSettings, type PluginSurfaceProps } from "@getpaseo/plugin/client";
 import {
+  TextInput,
   SettingsAction,
   SettingsCard,
   SettingsRow,
@@ -17,13 +18,23 @@ import {
   paletteIds,
   playbackIds,
   speedIds,
-  strengthIds,
+  savedOptions,
+  gradientKey,
+  isCustom,
+  paletteColors,
+  type SavedGradient,
   migrationError,
   palettes,
   type Appearance,
 } from "./appearance";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { decoratePreview, mountDraftField, mountGlowSlider } from "./web";
+import {
+  decoratePreview,
+  mountDraftField,
+  mountSlider,
+  mountColorPicker,
+  chooseImage,
+} from "./web";
 
 import { messages } from "./messages";
 
@@ -31,12 +42,280 @@ type Theme = PluginSurfaceProps["theme"];
 
 type PanelStyles = ReturnType<typeof createStyles>;
 
+function PercentSlider({
+  label,
+  accent,
+  max,
+  value,
+  disabled,
+  preview,
+  onChange,
+  styles,
+}: {
+  label: string;
+  accent: string;
+  max: number;
+  value: number;
+  disabled: boolean;
+  preview?: (n: number) => void;
+  onChange: (n: number) => void;
+  styles: PanelStyles;
+}) {
+  const host = useRef<View>(null);
+  const slider = useRef<ReturnType<typeof mountSlider>>(undefined);
+  const [percent, setPercent] = useState(value);
+  const callbacks = useRef({ preview, onChange });
+  callbacks.current = { preview, onChange };
+  useEffect(() => {
+    const control = mountSlider(
+      host.current,
+      label,
+      accent,
+      max,
+      (n) => {
+        setPercent(n);
+        callbacks.current.preview?.(n);
+      },
+      (n) => callbacks.current.onChange(n),
+    );
+    slider.current = control;
+    return () => control?.dispose();
+  }, [label, accent, max]);
+  useEffect(() => {
+    if (!disabled) {
+      setPercent(value);
+      callbacks.current.preview?.(value);
+    }
+    slider.current?.update(value, disabled);
+  }, [value, disabled, label, accent, max]);
+  return (
+    <View style={{ gap: 4, opacity: disabled ? 0.6 : 1 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <Text style={styles.effectName}>{label}</Text>
+        <Text style={styles.effectName}>{percent}%</Text>
+      </View>
+      <View ref={host} collapsable={false} style={{ height: 32 }} />
+    </View>
+  );
+}
+
+function ColorStop({
+  hex,
+  label,
+  theme,
+  onChange,
+}: {
+  hex: string;
+  label: string;
+  theme: Theme;
+  onChange: (v: string) => void;
+}) {
+  const host = useRef<View>(null);
+  const picker = useRef<ReturnType<typeof mountColorPicker>>(undefined);
+  const callback = useRef(onChange);
+  callback.current = onChange;
+  useEffect(() => {
+    const control = mountColorPicker(host.current, label, (v) => callback.current(v));
+    picker.current = control;
+    return () => control?.dispose();
+  }, [label]);
+  useEffect(() => {
+    if (validHex(hex)) picker.current?.update(hex);
+  }, [hex, label]);
+  return (
+    <View style={{ flex: 1, minWidth: 82, gap: 4 }}>
+      <View ref={host} collapsable={false} style={{ height: 36 }} />
+      <TextInput
+        accessibilityLabel={label + " HEX"}
+        value={hex}
+        maxLength={7}
+        autoCapitalize="none"
+        autoCorrect={false}
+        onChangeText={(text) => onChange(text && !text.startsWith("#") ? "#" + text : text)}
+        style={{
+          textAlign: "center",
+          fontSize: 13,
+          padding: 6,
+          borderRadius: 6,
+          borderWidth: 1,
+          borderColor: validHex(hex) ? theme.colors.border : theme.colors.statusDanger,
+          color: theme.colors.foreground,
+        }}
+      />
+    </View>
+  );
+}
+const validHex = (s: string) => /^#[0-9a-f]{6}$/i.test(s);
+
+function GradientEditor({
+  values,
+  theme,
+  styles,
+  disabled,
+  save,
+}: {
+  values: Appearance;
+  theme: Theme;
+  styles: PanelStyles;
+  disabled: boolean;
+  save: (next: Appearance) => Promise<boolean>;
+}) {
+  const { t } = useTranslation(messages);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [colors, setColors] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const host = useRef<View>(null);
+  const request = useRef(0);
+  function open(selected: string | null) {
+    request.current++;
+    setEditing(selected);
+    setConfirm(false);
+    setFailed(false);
+    setName(selected ?? "");
+    setColors([...paletteColors(values)]);
+  }
+  const trimmed = name.trim();
+  const duplicate = values.savedGradients.some(
+    (g) => g.name !== editing && g.name.toLowerCase() === trimmed.toLowerCase(),
+  );
+  const valid = colors.every(validHex);
+  const allowed = !!trimmed && !duplicate && valid && !disabled;
+  async function apply(remove = false) {
+    if (disabled || (!remove && !allowed)) return;
+    const old = gradientKey(editing ?? "");
+    const replacement = { name: trimmed, colors: colors as SavedGradient["colors"] };
+    const savedGradients = values.savedGradients.filter((g) => g.name !== editing);
+    if (!remove) savedGradients.push(replacement);
+    const next: Appearance = {
+      ...values,
+      savedGradients,
+      palette: remove ? (values.palette === old ? "lagoon" : values.palette) : gradientKey(trimmed),
+    };
+    if (values.workspaceGradient === old)
+      next.workspaceGradient = remove ? "linked" : gradientKey(trimmed);
+    if (await save(next)) open(null);
+  }
+  function button(label: string, action: () => void, blocked = false, primary = false) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        disabled={disabled || blocked}
+        onPress={action}
+        style={{
+          paddingHorizontal: 12,
+          paddingVertical: 9,
+          borderRadius: 8,
+          backgroundColor: primary ? theme.colors.accent : theme.colors.surface2,
+          opacity: disabled || blocked ? 0.5 : 1,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 13,
+            color: primary ? theme.colors.accentForeground : theme.colors.foreground,
+          }}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
+  }
+  const strip = {
+    height: 32,
+    borderRadius: 8,
+    backgroundImage:
+      "linear-gradient(105deg, " +
+      colors.map((c) => (validHex(c) ? c : theme.colors.surface2)).join(", ") +
+      ")",
+  };
+  if (editing === null)
+    return (
+      <View style={styles.gradients}>
+        {button(t("newGradient"), () => open(""))}
+        {isCustom(values.palette) && button(t("editGradient"), () => open(values.palette.slice(7)))}
+      </View>
+    );
+  return (
+    <View
+      ref={host}
+      collapsable={false}
+      style={{ gap: 12, padding: 14, borderRadius: 12, backgroundColor: theme.colors.surface1 }}
+    >
+      <Text style={styles.effectName}>{editing ? t("editGradient") : t("newGradient")}</Text>
+      <TextInput
+        value={name}
+        onChangeText={setName}
+        maxLength={48}
+        placeholder={t("gradientName")}
+        accessibilityLabel={t("gradientName")}
+        placeholderTextColor={theme.colors.foregroundMuted}
+        style={{
+          color: theme.colors.foreground,
+          padding: 10,
+          borderWidth: 1,
+          borderColor: theme.colors.border,
+          borderRadius: 8,
+        }}
+      />
+      <View style={strip} />
+      <View style={styles.gradients}>
+        {colors.map((hex, i) => (
+          <ColorStop
+            key={i}
+            hex={hex}
+            label={t("stop") + " " + (i + 1)}
+            theme={theme}
+            onChange={(v) => {
+              request.current++;
+              setColors((prev) => prev.map((c, j) => (i === j ? v : c)));
+            }}
+          />
+        ))}
+      </View>
+      <View style={styles.gradients}>
+        {button(t("fromImage"), () => {
+          const id = ++request.current;
+          chooseImage(host.current, (result) => {
+            if (request.current !== id) return;
+            setFailed(!result);
+            if (result) setColors(result);
+          });
+        })}
+        {button(t("reverse"), () => {
+          request.current++;
+          setColors([...colors].reverse());
+        })}
+      </View>
+      <Text style={styles.caption}>
+        {failed
+          ? t("imageFailed")
+          : duplicate
+            ? t("duplicate")
+            : !valid
+              ? t("invalidHex")
+              : t("imageHint")}
+      </Text>
+      <View style={styles.gradients}>
+        {button(t("saveGradient"), () => void apply(), !allowed, true)}
+        {button(t("cancel"), () => open(null))}
+        {!!editing &&
+          button(confirm ? t("confirmDelete") : t("deleteGradient"), () =>
+            confirm ? void apply(true) : setConfirm(true),
+          )}
+      </View>
+    </View>
+  );
+}
+
 function ComposerPreview({
   styles,
   values,
   moving,
   disabled,
   accent,
+  onIntensity,
   onChange,
 }: {
   styles: PanelStyles;
@@ -44,28 +323,15 @@ function ComposerPreview({
   moving: boolean;
   disabled: boolean;
   accent: string;
+  onIntensity: (value: number) => void;
   onChange: (height: number) => void;
 }) {
   const { t } = useTranslation(messages);
   const root = useRef<View>(null);
   const card = useRef<View>(null);
-  const {
-    palette: paletteId,
-    effect: effectId,
-    speed,
-    strength,
-    glow,
-    glowHeight,
-    rim,
-    playback,
-  } = values;
-  const host = useRef<View>(null);
-  const [height, setHeight] = useState(glowHeight);
-  const slider = useRef<ReturnType<typeof mountGlowSlider>>(undefined);
+  const { effect: effectId, speed, strength, glow, glowHeight, rim, playback } = values;
+  const paletteId = paletteColors(values);
   const preview = useRef<ReturnType<typeof decoratePreview>>(undefined);
-  const commit = useRef(onChange);
-  commit.current = onChange;
-  const label = t("glowHeightLabel");
   useEffect(() => {
     const field = decoratePreview(
       root.current,
@@ -76,36 +342,19 @@ function ComposerPreview({
     preview.current = field;
     return () => field?.dispose();
   }, [paletteId, effectId, speed, strength, glow, glowHeight, rim, playback, moving]);
-  useEffect(() => {
-    const control = mountGlowSlider(
-      host.current,
-      label,
-      accent,
-      (next) => {
-        setHeight(next);
-        preview.current?.setHeight(next);
-      },
-      (next) => commit.current(next),
-    );
-    slider.current = control;
-    return () => control?.dispose();
-  }, [label, accent]);
-  useEffect(() => {
-    setHeight(glowHeight);
-    slider.current?.update(glowHeight, disabled || !glow);
-    preview.current?.setHeight(glowHeight);
-  }, [glowHeight, disabled, glow, label, accent]);
   const effect = t(`effect.${values.effect}`);
-  const palette = t(`palette.${values.palette}`);
+  const palette = isCustom(values.palette)
+    ? values.palette.slice(7)
+    : t(`palette.${values.palette}`);
   const swatches = useMemo(
     () =>
-      palettes[values.palette].map((color) => ({
+      paletteId.map((color) => ({
         width: 10,
         height: 10,
         borderRadius: 5,
         backgroundColor: color,
       })),
-    [values.palette],
+    [paletteId],
   );
   return (
     <>
@@ -124,20 +373,33 @@ function ComposerPreview({
               <Text style={styles.caption}>{palette}</Text>
             </View>
             <View style={styles.swatches}>
-              {swatches.map((swatch) => (
-                <View key={swatch.backgroundColor} style={swatch} />
+              {swatches.map((swatch, i) => (
+                <View key={i} style={swatch} />
               ))}
             </View>
           </View>
         </View>
       </View>
-      <View style={{ gap: 4, opacity: glow ? 1 : 0.5 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={styles.effectName}>{label}</Text>
-          <Text style={styles.effectName}>{height}%</Text>
-        </View>
-        <View ref={host} collapsable={false} style={{ height: 32 }} />
-      </View>
+      <PercentSlider
+        label={t("glowHeightLabel")}
+        accent={accent}
+        max={150}
+        value={glowHeight}
+        disabled={disabled || !glow}
+        preview={(v) => preview.current?.setHeight(v)}
+        onChange={onChange}
+        styles={styles}
+      />
+      <PercentSlider
+        label={t("strengthLabel")}
+        accent={accent}
+        max={100}
+        value={strength}
+        disabled={disabled}
+        preview={(v) => preview.current?.setIntensity(v)}
+        onChange={onIntensity}
+        styles={styles}
+      />
     </>
   );
 }
@@ -205,7 +467,8 @@ function WorkspacePreview({
   const ref = useRef<View>(null);
   const field = useRef<ReturnType<typeof mountDraftField>>(undefined);
   const [available, setAvailable] = useState(true);
-  const { draftBackground, palette, workspaceGradient, strength, speed } = values;
+  const palette = paletteColors(values);
+  const { draftBackground, workspaceGradient, strength, speed } = values;
   const curtain = values.effect === "curtain";
   useEffect(() => {
     if (!draftBackground) return;
@@ -219,13 +482,22 @@ function WorkspacePreview({
   useEffect(() => {
     field.current?.update(
       palette,
-      gradientColors(workspaceGradient, palette),
+      gradientColors(workspaceGradient, values),
       strength,
       speed,
       true,
       curtain,
     );
-  }, [draftBackground, foreground, palette, workspaceGradient, strength, speed, curtain]);
+  }, [
+    values.savedGradients,
+    draftBackground,
+    foreground,
+    palette,
+    workspaceGradient,
+    strength,
+    speed,
+    curtain,
+  ]);
   return (
     <View
       ref={ref}
@@ -327,13 +599,15 @@ function WorkspaceAppearance({
 }) {
   const { t } = useTranslation(messages);
   const gradientOptions = useMemo(
-    () =>
-      gradientIds.map((value) => ({
+    () => [
+      ...gradientIds.map((value) => ({
         value,
         label: t(`gradient.${value}`),
-        colors: gradientColors(value, values.palette),
+        colors: gradientColors(value, values),
       })),
-    [values.palette, t],
+      ...savedOptions(values),
+    ],
+    [values.palette, values.savedGradients, t],
   );
   return (
     <SettingsSection title={t("workspaceGradients")}>
@@ -454,7 +728,6 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
         label: t(`palette.${value}`),
         colors: palettes[value],
       })),
-      strength: strengthIds.map((value) => ({ value, label: t(`strength.${value}`) })),
       playback: playbackIds.map((value) => ({ value, label: t(`playback.${value}`) })),
     }),
     [t],
@@ -491,11 +764,21 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
         />
         <SettingsAction label={t("reload")} actionLabel={t("retry")} onPress={state.reload} />
         {state.status === "invalid" && (
-          <SettingsAction label={t("resetLabel")} actionLabel={t("reset")} onPress={state.reset} />
+          <SettingsAction
+            label={t("resetLabel")}
+            actionLabel={t("reset")}
+            onPress={() => {
+              void state.save(
+                { ...appearance.schema.parse({}), savedGradients: values.savedGradients },
+                state.revision,
+              );
+            }}
+          />
         )}
       </SettingsSection>
     );
   const { values, saving } = state;
+  const paletteOptions = [...options.palette, ...savedOptions(values)];
   const web = Platform.OS === "web";
   const nativeHint = moving ? undefined : t("staticHint");
   return (
@@ -507,6 +790,7 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
           moving={moving}
           disabled={saving}
           accent={theme.colors.accent}
+          onIntensity={controls.strength}
           onChange={controls.glowHeight}
         />
       )}
@@ -515,9 +799,16 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
           <ColorCards
             styles={styles}
             value={values.palette}
-            options={options.palette}
+            options={paletteOptions}
             disabled={saving}
             onChange={controls.palette}
+          />
+          <GradientEditor
+            values={values}
+            theme={theme}
+            styles={styles}
+            disabled={saving}
+            save={(next) => state.save(next, state.revision)}
           />
         </SettingsSection>
       )}
@@ -543,19 +834,23 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
           {!web && (
             <SettingsSelect
               label={t("paletteLabel")}
-              options={options.palette}
+              options={paletteOptions}
               value={values.palette}
               disabled={saving}
               onValueChange={controls.palette}
             />
           )}
-          <SettingsSelect
-            label={t("strengthLabel")}
-            options={options.strength}
-            value={values.strength}
-            disabled={saving}
-            onValueChange={controls.strength}
-          />
+          {!web && (
+            <SettingsSelect
+              label={t("strengthLabel")}
+              options={Array.from(new Set([0, 25, 50, 75, 100, values.strength]))
+                .sort((a, b) => a - b)
+                .map((n) => ({ value: String(n), label: n + "%" }))}
+              value={String(values.strength)}
+              disabled={saving}
+              onValueChange={(s) => controls.strength(Number(s))}
+            />
+          )}
           {web && (
             <SettingsSwitch
               label={t("draft")}
