@@ -1,7 +1,7 @@
 import { auroraCurtain } from "./aurora-curtain";
 
-export function composerPadding(glow: boolean, panoramic: boolean, scale: number) {
-  return glow ? { x: 64, top: (panoramic ? 208 : 96) * scale, bottom: 24 } : { x: 0, top: 0, bottom: 0 };
+export function composerPadding(glow: boolean, panoramic: boolean) {
+  return glow ? { x: 64, top: panoramic ? 312 : 144, bottom: 24 } : { x: 0, top: 0, bottom: 0 };
 }
 
 // All distances here are in logical pixels. Both the outline and the surrounding
@@ -81,27 +81,31 @@ void main() {
   float d = roundedDistance(local-size*.5, size*.5, r);
   float aa = max(.36,.55*fwidth(d));
   if (d < -2.) {pixel = vec4(0.); return;}
-  // Scale only the light above the card, leaving the rim and cutout in CSS pixels.
-  if (local.y < 0.) local.y /= glowScale;
-  vec2 uv = vec2(p.x/extent.x, local.y/max(size.y,1.));
-  vec4 light = material(vec2(p.x,local.y), uv);
+  // Translate the original 150% field. Keep the card SDF and cursor in screen space.
+  float offset = (1. - glowHeight / 150.) * mix(72., 156., panoramic);
+  float lightY = local.y - offset;
+  float sampleY = lightY < 0. ? lightY / 1.5 : lightY;
+  vec2 uv = vec2(p.x/extent.x, sampleY/max(size.y,1.));
+  vec4 light = material(vec2(p.x,sampleY), uv);
   // Anchor the light to the top of the composer in CSS pixels. The same cross
   // section runs behind the card and out to each pane edge, including in preview.
   float bend = sin(uv.x*8.6-phase*.72);
   float roll = sin(uv.x*4.3+phase*.48);
   float crestY = 14.+20.*bend+9.*roll;
-  float dy = local.y-crestY;
+  float dy = sampleY-crestY;
   float spread = mix(105.,62.,smoothstep(-32.,36.,dy));
   float broad = dy/(spread+8.*roll);
-  float shoulder = (local.y-(22.-18.*roll))/86.;
+  float shoulder = (sampleY-(22.-18.*roll))/86.;
   float envelope = .67*exp(-.58*broad*broad)+.33*exp(-shoulder*shoulder);
   // Bring the upper tail up from zero with a flat slope at both ends.
-  float t = clamp(p.y/max(1.,paddingTopLeft.y),0.,1.);
+  float t = clamp((p.y-offset)/max(1.,paddingTopLeft.y),0.,1.);
   float topFade = t*t*t*(t*(6.*t-15.)+10.);
   float edge = extent.y-p.y;
   if (panoramic < .5) edge = min(edge,min(p.x,extent.x-p.x));
-  float halo = layers.x * smoothstep(-.4,1.,d) * topFade * smoothstep(0.,18.,edge)
+  float halo = layers.x * smoothstep(0.,25.,glowHeight) * smoothstep(-.4,1.,d) * topFade * smoothstep(0.,18.,edge)
              * envelope * light.a;
+  // The rim samples the original material independently of the halo position.
+  if (abs(d) < 3.) light = material(vec2(p.x,local.y), vec2(uv.x, local.y/max(size.y,1.)));
   float stroke = 1.-smoothstep(.44-aa, .72+aa, abs(d+.60));
   float reflection = exp(-length(p-cursor)*.021);
   float rim = layers.y * stroke * clamp(.16 + light.a*.88 + reflection*.55,0.,1.);

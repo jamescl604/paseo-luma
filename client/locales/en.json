@@ -25,12 +25,6 @@
   "showPill": "Show Luma pill",
   "showPillHint": "Add a shortcut to these settings above each chat. Hiding it keeps the lighting on.",
   "glowHeightLabel": "Glow height",
-  "glowHeight": {
-    "compact": "Compact · 25%",
-    "low": "Low · 50%",
-    "standard": "Standard · 100%",
-    "tall": "Tall · 150%"
-  },
   "rim": "Animated border",
   "workspaceGradients": "New workspace gradient",
   "playbackTitle": "Playback preferences",

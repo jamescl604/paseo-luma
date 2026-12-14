@@ -4,7 +4,6 @@ import { createLightField } from "./light-field";
 import { Platform } from "react-native";
 import type { View } from "react-native";
 import {
-  glowScale,
   intensity,
   palettes,
   period,
@@ -38,6 +37,12 @@ interface Layer {
   removeAttribute(name: string): void;
   ownerDocument: {
     hidden: boolean;
+    createElement(name: "input"): Layer & {
+      value: string;
+      disabled: boolean;
+      oninput: () => void;
+      onchange: () => void;
+    };
     createElement(name: "style"): Layer & { textContent: string };
     createElement(name: "canvas"): CanvasLayer;
     addEventListener(name: "visibilitychange", fn: () => void): void;
@@ -167,11 +172,18 @@ function mountOptics(
   // WebGL surface with a rounded cutout, so rim and halo share a phase and a context.
   const firefly = values.effect === "firefly";
   const panoramic = Boolean(lane && values.glow);
-  const padding = composerPadding(values.glow, panoramic, glowScale[values.glowHeight]);
+  let glowHeight = values.glowHeight;
+  const padding = composerPadding(values.glow, panoramic);
   let surface: CanvasLayer | null = null;
   if (firefly && values.glow) {
-    const top = 96 * glowScale[values.glowHeight];
-    surface = canvas(root, "glow", `-${top}px auto auto -13%`, "126%", `calc(100% + ${top + 24}px)`);
+    const top = 144;
+    surface = canvas(
+      root,
+      "glow",
+      `-${top}px auto auto -13%`,
+      "126%",
+      `calc(100% + ${top + 24}px)`,
+    );
   }
   if (!firefly) {
     const { x, top, bottom } = padding;
@@ -323,7 +335,9 @@ function mountOptics(
         phase += (Math.min(now - last, 160) * 6.28) / period[values.speed];
       last = now;
       if (dirty) resize();
-      field?.draw(phase, fieldX, fieldY);
+      if (!field && surface && firefly)
+        surface.style.opacity = String(power * Math.min(1, glowHeight / 25));
+      field?.draw(phase, fieldX, fieldY, glowHeight);
       drawRim();
     }
     if (moving && (field || ctx)) queue();
@@ -403,11 +417,50 @@ function mountOptics(
   }
   return {
     dispose,
+    setHeight(height: number) {
+      glowHeight = height;
+      sync();
+    },
     setMoving(next: boolean) {
       if (moving === next) return;
       moving = next;
       setPointerTracking(next);
       sync();
+    },
+  };
+}
+
+// Use a native range for keyboard and touch support. Only commit on release.
+export function mountGlowSlider(
+  view: View | null,
+  label: string,
+  accent: string,
+  preview: (height: number) => void,
+  commit: (height: number) => void,
+) {
+  if (Platform.OS !== "web" || !view) return;
+  const host = view as unknown as Layer;
+  const input = host.ownerDocument.createElement("input");
+  input.setAttribute("type", "range");
+  input.setAttribute("min", "0");
+  input.setAttribute("max", "150");
+  input.setAttribute("step", "1");
+  input.setAttribute("aria-label", label);
+  Object.assign(input.style, { width: "100%", height: "32px", margin: "0", accentColor: accent });
+  input.oninput = () => {
+    input.setAttribute("aria-valuetext", input.value + "%");
+    preview(Number(input.value));
+  };
+  input.onchange = () => commit(Number(input.value));
+  host.prepend(input);
+  return {
+    update(height: number, disabled: boolean) {
+      input.disabled = disabled;
+      input.value = String(height);
+      input.setAttribute("aria-valuetext", height + "%");
+    },
+    dispose() {
+      input.remove();
     },
   };
 }
@@ -420,7 +473,7 @@ export function decoratePreview(
   moving: boolean,
 ) {
   if (Platform.OS === "web" && root && card && (values.glow || values.rim))
-    return mountOptics(root as unknown as Layer, card as unknown as Layer, values, moving).dispose;
+    return mountOptics(root as unknown as Layer, card as unknown as Layer, values, moving);
 }
 
 const inputSelector = '[data-testid="message-input-root"]';
@@ -502,7 +555,11 @@ function protectPills(track: Layer, canvas: CanvasLayer, colors: PillColors) {
 
 // Bind only the input sharing this particular pill's composer track. A split workspace can
 // contain multiple conversations, including two views of one agent.
-export function decorateComposer(view: View | null, values: ComposerAppearance, colors: PillColors) {
+export function decorateComposer(
+  view: View | null,
+  values: ComposerAppearance,
+  colors: PillColors,
+) {
   if (Platform.OS !== "web" || !view || (!values.glow && !values.rim)) return;
   const anchor = view as unknown as Layer;
   const track = anchor.closest?.(trackSelector);

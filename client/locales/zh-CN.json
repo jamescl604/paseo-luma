@@ -25,12 +25,6 @@
   "showPill": "显示 Luma 胶囊按钮",
   "showPillHint": "在每个聊天输入框上方添加设置快捷方式。隐藏按钮不影响光效。",
   "glowHeightLabel": "光晕高度",
-  "glowHeight": {
-    "compact": "紧凑 · 25%",
-    "low": "低 · 50%",
-    "standard": "标准 · 100%",
-    "tall": "高 · 150%"
-  },
   "rim": "圆角流光描边",
   "workspaceGradients": "新工作区渐变",
   "playbackTitle": "播放偏好",

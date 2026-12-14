@@ -13,7 +13,6 @@ import {
   appearance,
   gradientColors,
   gradientIds,
-  glowHeightIds,
   effectIds,
   paletteIds,
   playbackIds,
@@ -24,7 +23,7 @@ import {
   type Appearance,
 } from "./appearance";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { decoratePreview, mountDraftField } from "./web";
+import { decoratePreview, mountDraftField, mountGlowSlider } from "./web";
 
 import { messages } from "./messages";
 
@@ -36,25 +35,66 @@ function ComposerPreview({
   styles,
   values,
   moving,
+  disabled,
+  accent,
+  onChange,
 }: {
   styles: PanelStyles;
   values: Appearance;
   moving: boolean;
+  disabled: boolean;
+  accent: string;
+  onChange: (height: number) => void;
 }) {
   const { t } = useTranslation(messages);
   const root = useRef<View>(null);
   const card = useRef<View>(null);
-  const { palette: paletteId, effect: effectId, speed, strength, glow, glowHeight, rim, playback } = values;
-  useEffect(
-    () =>
-      decoratePreview(
-        root.current,
-        card.current,
-        { palette: paletteId, effect: effectId, speed, strength, glow, glowHeight, rim, playback },
-        moving,
-      ),
-    [paletteId, effectId, speed, strength, glow, glowHeight, rim, playback, moving],
-  );
+  const {
+    palette: paletteId,
+    effect: effectId,
+    speed,
+    strength,
+    glow,
+    glowHeight,
+    rim,
+    playback,
+  } = values;
+  const host = useRef<View>(null);
+  const [height, setHeight] = useState(glowHeight);
+  const slider = useRef<ReturnType<typeof mountGlowSlider>>(undefined);
+  const preview = useRef<ReturnType<typeof decoratePreview>>(undefined);
+  const commit = useRef(onChange);
+  commit.current = onChange;
+  const label = t("glowHeightLabel");
+  useEffect(() => {
+    const field = decoratePreview(
+      root.current,
+      card.current,
+      { palette: paletteId, effect: effectId, speed, strength, glow, glowHeight, rim, playback },
+      moving,
+    );
+    preview.current = field;
+    return () => field?.dispose();
+  }, [paletteId, effectId, speed, strength, glow, glowHeight, rim, playback, moving]);
+  useEffect(() => {
+    const control = mountGlowSlider(
+      host.current,
+      label,
+      accent,
+      (next) => {
+        setHeight(next);
+        preview.current?.setHeight(next);
+      },
+      (next) => commit.current(next),
+    );
+    slider.current = control;
+    return () => control?.dispose();
+  }, [label, accent]);
+  useEffect(() => {
+    setHeight(glowHeight);
+    slider.current?.update(glowHeight, disabled || !glow);
+    preview.current?.setHeight(glowHeight);
+  }, [glowHeight, disabled, glow, label, accent]);
   const effect = t(`effect.${values.effect}`);
   const palette = t(`palette.${values.palette}`);
   const swatches = useMemo(
@@ -68,28 +108,37 @@ function ComposerPreview({
     [values.palette],
   );
   return (
-    <View
-      testID="luma-preview"
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={t("previewLabel", { effect, palette })}
-      style={styles.preview}
-    >
-      <Text style={styles.caption}>{t("preview")}</Text>
-      <View ref={root} style={styles.previewRoot}>
-        <View ref={card} style={styles.previewCard}>
-          <View style={styles.previewTitle}>
-            <Text style={styles.effectName}>{effect}</Text>
-            <Text style={styles.caption}>{palette}</Text>
-          </View>
-          <View style={styles.swatches}>
-            {swatches.map((swatch) => (
-              <View key={swatch.backgroundColor} style={swatch} />
-            ))}
+    <>
+      <View
+        testID="luma-preview"
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={t("previewLabel", { effect, palette })}
+        style={styles.preview}
+      >
+        <Text style={styles.caption}>{t("preview")}</Text>
+        <View ref={root} style={styles.previewRoot}>
+          <View ref={card} style={styles.previewCard}>
+            <View style={styles.previewTitle}>
+              <Text style={styles.effectName}>{effect}</Text>
+              <Text style={styles.caption}>{palette}</Text>
+            </View>
+            <View style={styles.swatches}>
+              {swatches.map((swatch) => (
+                <View key={swatch.backgroundColor} style={swatch} />
+              ))}
+            </View>
           </View>
         </View>
       </View>
-    </View>
+      <View style={{ gap: 4, opacity: glow ? 1 : 0.5 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <Text style={styles.effectName}>{label}</Text>
+          <Text style={styles.effectName}>{height}%</Text>
+        </View>
+        <View ref={host} collapsable={false} style={{ height: 32 }} />
+      </View>
+    </>
   );
 }
 
@@ -312,7 +361,7 @@ function createStyles({ colors }: Theme) {
       paddingHorizontal: 20,
       paddingTop: 14,
       paddingBottom: 20,
-      gap: 26,
+      gap: 82,
     },
     workspacePreview: {
       height: 158,
@@ -405,7 +454,6 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
         label: t(`palette.${value}`),
         colors: palettes[value],
       })),
-      glowHeight: glowHeightIds.map((value) => ({ value, label: t(`glowHeight.${value}`) })),
       strength: strengthIds.map((value) => ({ value, label: t(`strength.${value}`) })),
       playback: playbackIds.map((value) => ({ value, label: t(`playback.${value}`) })),
     }),
@@ -452,7 +500,16 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
   const nativeHint = moving ? undefined : t("staticHint");
   return (
     <View style={styles.panel}>
-      {web && <ComposerPreview styles={styles} values={values} moving={moving} />}
+      {web && (
+        <ComposerPreview
+          styles={styles}
+          values={values}
+          moving={moving}
+          disabled={saving}
+          accent={theme.colors.accent}
+          onChange={controls.glowHeight}
+        />
+      )}
       {web && (
         <SettingsSection title={t("agentPalette")}>
           <ColorCards
@@ -514,15 +571,6 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
               value={values.glow}
               disabled={saving}
               onValueChange={controls.glow}
-            />
-          )}
-          {web && (
-            <SettingsSelect
-              label={t("glowHeightLabel")}
-              options={options.glowHeight}
-              value={values.glowHeight}
-              disabled={saving || !values.glow}
-              onValueChange={controls.glowHeight}
             />
           )}
           <SettingsSwitch

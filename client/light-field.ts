@@ -1,5 +1,5 @@
 import { composerFragment, composerPadding } from "./composer-field";
-import { glowScale, intensity, type ComposerAppearance } from "./appearance";
+import { intensity, type ComposerAppearance } from "./appearance";
 // Positions are in CSS pixels so the dot pitch stays constant across window sizes and DPR.
 const vertex = `#version 300 es
 void main() {
@@ -10,7 +10,7 @@ void main() {
 const fieldHeader = `#version 300 es
 precision highp float;
 uniform vec2 resolution, extent, cursor;
-uniform float phase, panoramic, glowScale;
+uniform float phase, panoramic, glowHeight;
 uniform vec3 teal, violet, rose;
 out vec4 pixel;
 
@@ -35,8 +35,8 @@ const fireflyFragment =
 void main() {
   vec2 uv=gl_FragCoord.xy/resolution;
   vec2 p=vec2(uv.x,1.0-uv.y)*extent;
-  float top=96.*glowScale;
-  float lightY=p.y<top ? p.y/glowScale : p.y-top+96.;
+  float shifted=p.y-(1.-glowHeight/150.)*72.;
+  float lightY=shifted<144. ? shifted/1.5 : shifted-48.;
   float t=phase, u=uv.x;
   vec2 field=vec2(u*3.8, lightY*.011);
   float drift=cloud(field+vec2(-t*.14,t*.064));
@@ -61,7 +61,7 @@ void main() {
   float flecks=dotShape*weight*exp(-d*d*.82);
   float fade=smoothstep(0.,29.,lightY)*smoothstep(0.,17.,extent.y-p.y);
   if (panoramic < .5) fade*=smoothstep(0.,95.,p.x)*smoothstep(0.,95.,extent.x-p.x);
-  float alpha=fade*clamp(.58*mist+.14*band+.78*flecks,0.,.96);
+  float alpha=fade*smoothstep(0.,25.,glowHeight)*clamp(.58*mist+.14*band+.78*flecks,0.,.96);
   vec3 color=mix(hue,hue*.58+vec3(.42),clamp(flecks*.9+band*.09,0.,.8));
   pixel=vec4(color*alpha,alpha);
 }`;
@@ -156,9 +156,8 @@ export function createLightField(
     extent = loc("extent");
   const cornerRadius = loc("cornerRadius");
   gl.uniform1f(loc("panoramic"), Number(panoramic));
-  const scale = glowScale[values.glowHeight];
-  gl.uniform1f(loc("glowScale"), scale);
-  const padding = composerPadding(values.glow, panoramic, scale);
+  const glowHeight = loc("glowHeight");
+  const padding = composerPadding(values.glow, panoramic);
   const topLeft = loc("paddingTopLeft"),
     bottomRight = loc("paddingBottomRight");
   if (values.effect !== "firefly") {
@@ -186,7 +185,8 @@ export function createLightField(
       gl.uniform2f(resolution, width, height);
       gl.uniform2f(extent, cssWidth, cssHeight);
     },
-    draw(time: number, x: number, y: number) {
+    draw(time: number, x: number, y: number, height: number) {
+      gl.uniform1f(glowHeight, height);
       gl.uniform1f(phase, time);
       gl.uniform2f(cursor, x, y);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
