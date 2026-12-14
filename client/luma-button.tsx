@@ -22,12 +22,14 @@ export function makeLumaItem(openSettings: () => void) {
     const values = settings.status === "ready" ? settings.values : undefined;
     const music = useMusicSource(values);
     const palette = values && paletteColors(values);
-    const { glow, glowHeight, position, rim, playback, effect, strength, speed } = values ?? {};
+    const { glow, mouseInteraction, glowHeight, position, rim, playback, effect, strength, speed } =
+      values ?? {};
     const moving = usePlayback(playback, running);
     const composer = useMemo(() => {
       if (
         palette === undefined ||
         glow === undefined ||
+        mouseInteraction === undefined ||
         glowHeight === undefined ||
         position === undefined ||
         rim === undefined ||
@@ -41,6 +43,7 @@ export function makeLumaItem(openSettings: () => void) {
         music,
         palette,
         glow,
+        mouseInteraction,
         glowHeight,
         position,
         rim,
@@ -49,7 +52,18 @@ export function makeLumaItem(openSettings: () => void) {
         strength,
         speed,
       };
-    }, [palette, glow, glowHeight, position, rim, playback, effect, strength, speed]);
+    }, [
+      palette,
+      glow,
+      mouseInteraction,
+      glowHeight,
+      position,
+      rim,
+      playback,
+      effect,
+      strength,
+      speed,
+    ]);
     const { foreground, surface1 } = theme.colors;
     const decoration = useRef<ReturnType<typeof decorateComposer>>(undefined);
     useEffect(() => {

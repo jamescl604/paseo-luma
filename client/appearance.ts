@@ -47,8 +47,9 @@ export const gradientIds = ["linked", "neon", "amber", "grove", "moon"] as const
 export const appearance = defineSettings({
   id: "appearance",
   scope: "device",
-  version: 11,
+  version: 12,
   migrate(values, fromVersion) {
+    if (fromVersion === 11) return values;
     // Convert preset speeds before the older schema migrations run.
     if (fromVersion >= 1 && fromVersion <= 10) {
       const { speed, equalizerPosition, ...rest } = z
@@ -114,6 +115,7 @@ export const appearance = defineSettings({
     showPill: z.boolean().default(false),
     position: z.number().int().min(0).max(150).default(100),
     glowHeight: z.number().int().min(0).max(150).default(100),
+    mouseInteraction: z.boolean().default(true),
     glow: z.boolean().default(true),
     rim: z.boolean().default(true),
     playback: z.enum(playbackIds).default("on"),
@@ -134,7 +136,15 @@ export const palettes = {
 } as const;
 export type ComposerAppearance = Pick<
   Appearance,
-  "glow" | "position" | "glowHeight" | "rim" | "playback" | "effect" | "strength" | "speed"
+  | "glow"
+  | "mouseInteraction"
+  | "position"
+  | "glowHeight"
+  | "rim"
+  | "playback"
+  | "effect"
+  | "strength"
+  | "speed"
 > & { palette: readonly string[]; demo?: boolean; music: MusicSource };
 export type MusicSource = {
   current: {

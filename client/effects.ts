@@ -119,8 +119,10 @@ export const effects = {
     vec2 edge=abs(fract(dotPos)-.5);
     mark*=1.-smoothstep(.32,.5,max(edge.x,edge.y));
     float tail=exp(-age*.21/(1.+reaction.x*(.7+.6*sin(column*.82+phase))));
+    float highlight=pointerWeight(vec2((column+.5)*cellSize.x,baseline+p.y));
+    tail=mix(tail,1.,highlight);
     vec3 ink=mix(mix(spectrum(seed),vec3(.14,1.,.47),.58),vec3(1.),.89*step(age,.1));
-    return vec4(ink,.04+tail*(.17+mark*2.4));`),
+    return vec4(mix(ink,vec3(.75,1.,.84),highlight*.75),.04+tail*(.17+mark*2.4));`),
   equalizer: wrap(`
     float bins=2.*floor(clamp(extent.x/34.,10.,60.));
     float col=floor(uv.x*bins);
@@ -131,7 +133,10 @@ export const effects = {
     float energy=mix(levels[i],levels[i+1],fract(band));
     float variation=.84+.16*sin(col*3.72+t*.86)+reaction.x*.15*sin(lane*8.-t)+.18*rippleAt(uv.x);
     float y=h;
+    // Sample once per column at the cursor height so the LEDs stay straight.
+    float focus=pointerWeight(vec2((col+.5)*extent.x/bins,clamp(cursor.y,baseline-reach,baseline)));
     float barHeight=(.12+.045*sin(col*.65+t*1.3)+1.24*sqrt(energy))*variation;
+    barHeight+=focus*max(.10,.62-.5*barHeight);
     float edge=abs(fract(uv.x*bins)-.5);
     float led=1.-smoothstep(.37,.46,edge);
     float stripes=.45+.55*smoothstep(.08,.24,fract(y*18.));
@@ -145,7 +150,7 @@ export const effects = {
     float curl=cloud(flame*.63+vec2(t*.27,0.));
     flame.x+=3.8*(curl-.5)+.36*sin(y*7.-t*1.3);
     float fuel=cloud(flame)+.26*cloud(flame*2.4-t*.35);
-    float heat=fuel*1.65-.93*max(y,0.)+.18*audio.z;
+    float heat=fuel*1.65-.93*max(y,0.)+.18*audio.z+.38*pointerWeight(vec2(p.x,baseline-y*reach));
     float fire=smoothstep(.18,.56,heat)*smoothstep(-.8,0.,y);
     vec3 base=mix(spectrum(uv.x),vec3(1.,.21,.025),.75);
     vec3 core=mix(base,vec3(1.,.73,.12),smoothstep(.44,1.,heat));

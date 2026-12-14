@@ -89,8 +89,14 @@ void main() {
   float sampleY=-rise*mix(96.,208.,panoramic)/max(1.,reach);
   vec2 uv = vec2(p.x/extent.x, sampleY/max(size.y,1.));
   vec2 drift=currentAt(vec2(p.x,sampleY));
+  float hover=pointerWeight(p);
   #ifdef FIXED_COLUMNS
     drift=vec2(0.);
+  #else
+    // Swirl and displace the material without displacing the composer or its mask.
+    vec2 delta=p-cursor;
+    vec2 tug=clamp(pointerTail.xy-cursor,vec2(-48.),vec2(48.));
+    drift+=hover*(.53*tug+.45*vec2(-delta.y,delta.x)-.38*delta+vec2(0.,9.));
   #endif
   // Keep individual snowflakes and glyphs at a fixed physical size.
   #ifdef FIXED_PITCH
@@ -98,6 +104,9 @@ void main() {
   #else
     vec4 light=material(vec2(p.x,sampleY)+drift,uv+drift/vec2(extent.x,max(size.y,1.)));
   #endif
+  float ripple=.5+.5*cos(length(p-cursor)*.127-phase*4.6);
+  light.rgb=mix(light.rgb,vec3(1.),hover*(.08+.16*ripple));
+  light.a+=hover*(.13+.23*ripple);
   float bend = sin(uv.x*8.6-phase*.72);
   float roll = sin(uv.x*4.3+phase*.48);
   float crestY = 14.+20.*bend+9.*roll;
@@ -115,7 +124,7 @@ void main() {
   if (abs(d) < 3.) light = material(vec2(p.x,local.y), vec2(uv.x, local.y/max(size.y,1.)));
   light.rgb=tintMusic(mix(light.rgb,vec3(1.),audio.y*.18),uv.x);
   float stroke = 1.-smoothstep(.44-aa, .72+aa, abs(d+.60));
-  float reflection = exp(-length(p-cursor)*.021);
+  float reflection = pointerTail.z*exp(-length(p-cursor)*.021);
   float rim = layers.y * stroke * clamp(.16 + light.a*.88 + reflection*.55,0.,1.);
   vec3 rimColor = mix(light.rgb, vec3(.98,.98,1.), .12+.67*reflection);
   vec4 color = vec4(rimColor*rim + light.rgb*halo*(1.-rim), rim+halo*(1.-rim));

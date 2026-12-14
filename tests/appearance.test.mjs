@@ -1,3 +1,4 @@
+import { pointerWake } from "../client/pointer.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -152,4 +153,26 @@ test("height never moves the baseline in preview or chat", () => {
         assert.ok(bounds.base >= bounds.span);
       }
   }
+});
+
+test("mouse interaction defaults on when upgrading without changing saved controls", () => {
+  const previous = { effect: "snow", speed: 15, position: 72, glowHeight: 46 };
+  const next = appearance.schema.parse(appearance.migrate(previous, 11));
+  assert.deepEqual(next, { ...appearance.schema.parse({}), ...previous, mouseInteraction: true });
+  assert.equal(
+    appearance.schema.parse({ ...next, mouseInteraction: false }).mouseInteraction,
+    false,
+  );
+});
+test("pointer follows a stroke, fades on exit and clears on pause or a jump", () => {
+  const follow = pointerWake();
+  assert.equal(follow(-10000, -10000, 0, true).strength, 0);
+  assert.equal(follow(40, 80, 33, true).tailX, 40);
+  const stroke = follow(100, 80, 66, true);
+  assert.ok(stroke.tailX > 40 && stroke.tailX < 100);
+  const fade = follow(-10000, -10000, 99, true);
+  assert.ok(fade.strength > 0 && fade.strength < 1);
+  assert.equal(follow(500, 80, 132, true).tailX, 500);
+  assert.equal(follow(500, 80, 165, false).strength, 0);
+  assert.equal(follow(-10000, -10000, 198, true).strength, 0);
 });

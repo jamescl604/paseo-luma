@@ -17,6 +17,12 @@ On desktop and web, click **Luma** at the bottom of the sidebar. Choose an effec
 - **Music** offers a silent 120 BPM test in the preview. For live playback, enable **React to music** and check the meter. Start with Electronic for Fluid Simulation, Dance for Plasma, Rock for Embers, Jazz for Liquid Silk, Ambient for Nebula or Lo-fi for Bokeh. These shortcuts set the effect, bass lift, brightness pulse, motion and smoothing. They preserve your palette, sensitivity and audio switch.
 - **Workspace** controls the separate New workspace background and its gradient.
 
+### Mouse interaction
+
+Move the pointer through the composer glow or its settings preview. Fireflies shimmer, Fluid Simulation stirs, and the other effects follow a short, fading wake. Equalizer raises nearby bars and Code Rain highlights nearby glyphs while keeping their columns straight. The effect works without music. The glow ignores touch scrolling and pauses with animation playback.
+
+**Effects → Mouse interaction** is on by default. Turn it off to disable pointer reactions in the composer and preview. New workspace has its own interactions.
+
 ### Place and pace the effect
 
 All 19 composer styles share the same sliders. **Position** sets the bottom edge of the glow. At 0% it sits at the bottom of the chat pane, at 100% it aligns with the top of the composer, and at 150% it starts above the composer. **Glow height** sets the vertical space above that edge, from 0% (hidden) to 150%. The composer and its border stay fixed. Bounce can temporarily extend the height on beats.

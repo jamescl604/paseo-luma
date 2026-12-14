@@ -1,3 +1,4 @@
+import { pointerWake } from "./pointer";
 import { glowBounds } from "./geometry";
 import type { ReactionFrame } from "./response";
 import { fluidGrid } from "./fluid";
@@ -15,6 +16,16 @@ precision highp float;
 uniform vec2 resolution, extent, cursor;
 uniform float phase, panoramic, baseline, reach;
 uniform vec3 audio, reaction, lows, highs;
+uniform vec3 pointerTail;
+
+// Project the fragment onto the last short stroke. Only nearby pixels react.
+float pointerWeight(vec2 p){
+  if(pointerTail.z<=0.)return 0.;
+  vec2 path=pointerTail.xy-cursor;
+  float along=clamp(dot(p-cursor,path)/max(1.,dot(path,path)),0.,1.);
+  vec2 delta=p-cursor-path*along;
+  return pointerTail.z*(1.-.68*along)*(1.-smoothstep(0.,108.,length(delta)));
+}
 uniform float ringAge;
 uniform vec3 teal, violet, rose;
 out vec4 pixel;
@@ -75,7 +86,7 @@ void main() {
   float islands=cloud(cell*vec2(.010,.019)+vec2(-t*.075,1.4));
   float swell=.5+.5*cos(length((cell-vec2(extent.x*.29,104.0))*vec2(.72,1.0))*.079-t*2.8);
   float pool=smoothstep(.38,.67,islands)*(.22+.78*swell*swell);
-  float proximity=exp(-length(cell-cursor)/63.0);
+  float proximity=pointerWeight(cell);
   float wake=proximity*(.5+.5*cos(length(cell-cursor)*.16-t*4.6));
   float weight=clamp(pool+.62*wake,0.,1.);
   float radius=.40+.94*weight;
@@ -188,6 +199,8 @@ export function createLightField(
     cursor = loc("cursor"),
     resolution = loc("resolution"),
     extent = loc("extent");
+  const follow = pointerWake(),
+    tail = loc("pointerTail");
   const fluid = values.effect === "fluid" ? fluidGrid(gl) : null;
   const audio = loc("audio"),
     reaction = loc("reaction"),
@@ -237,6 +250,8 @@ export function createLightField(
       height: number,
       frame: ReactionFrame,
       position: number,
+      now: number,
+      moving: boolean,
     ) {
       const { level, high, beat, bands } = frame;
       gl.uniform3f(audio, level, high, beat);
@@ -247,11 +262,18 @@ export function createLightField(
         gl.uniform3f(hi, bands[3], bands[4], bands[5]);
       }
       const { base, span } = glowBounds(panoramic, bottom, position, height);
-      fluid?.step(time, x / widthCSS, 0.5 + (y - base) / (2 * Math.max(1, span)), beat);
+      const pointer = follow(x, y, now, moving && values.mouseInteraction);
+      gl.uniform3f(tail, pointer.tailX, pointer.tailY, pointer.strength);
+      fluid?.step(
+        time,
+        moving && values.mouseInteraction ? x / widthCSS : -1,
+        0.5 + (y - base) / (2 * Math.max(1, span)),
+        beat,
+      );
       gl.uniform1f(baseline, base);
       gl.uniform1f(reach, span);
       gl.uniform1f(phase, time);
-      gl.uniform2f(cursor, x, y);
+      gl.uniform2f(cursor, pointer.x, pointer.y);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     dispose() {

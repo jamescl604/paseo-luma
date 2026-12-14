@@ -362,6 +362,8 @@ function mountOptics(
         glowHeight === 0 ? 0 : Math.min(150, glowHeight + audio.lift),
         audio,
         position,
+        now,
+        moving,
       );
       drawRim();
     }
@@ -381,6 +383,10 @@ function mountOptics(
     queue();
   }
   function pointer(event: PointerSample) {
+    if (event.pointerType === "touch") {
+      leave();
+      return;
+    }
     const box = card.getBoundingClientRect();
     lightX = event.clientX - box.left;
     lightY = event.clientY - box.top;
@@ -416,12 +422,16 @@ function mountOptics(
   });
   viewport.observe(card);
   doc.addEventListener("visibilitychange", sync);
-  const pointerTarget = lane ?? root.parentElement;
+  // Chat messages can cover the glow outside the input lane. Observe their common
+  // pane without intercepting clicks, selection or scrolling.
+  const pointerTarget = pane ?? lane ?? root.parentElement;
   function setPointerTracking(enable: boolean) {
+    if (!values.mouseInteraction) return;
     if (enable) {
       pointerTarget?.addEventListener("pointermove", pointer);
       pointerTarget?.addEventListener("pointerleave", leave);
     } else {
+      leave();
       pointerTarget?.removeEventListener("pointermove", pointer);
       pointerTarget?.removeEventListener("pointerleave", leave);
     }

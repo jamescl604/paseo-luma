@@ -342,7 +342,17 @@ function ComposerPreview({
   const { t } = useTranslation(messages);
   const root = useRef<View>(null);
   const card = useRef<View>(null);
-  const { effect: effectId, speed, strength, glow, glowHeight, position, rim, playback } = values;
+  const {
+    effect: effectId,
+    speed,
+    strength,
+    glow,
+    mouseInteraction,
+    glowHeight,
+    position,
+    rim,
+    playback,
+  } = values;
   const paletteId = paletteColors(values);
   const preview = useRef<ReturnType<typeof decoratePreview>>(undefined);
   useEffect(() => {
@@ -357,6 +367,7 @@ function ComposerPreview({
         speed,
         strength,
         glow,
+        mouseInteraction,
         glowHeight,
         position,
         rim,
@@ -374,6 +385,7 @@ function ComposerPreview({
     speed,
     strength,
     glow,
+    mouseInteraction,
     glowHeight,
     position,
     rim,
@@ -760,6 +772,7 @@ export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
       draftBackground: field("draftBackground"),
       showPill: field("showPill"),
       position: field("position"),
+      mouseInteraction: field("mouseInteraction"),
       glowHeight: field("glowHeight"),
       glow: field("glow"),
       rim: field("rim"),
@@ -954,7 +967,7 @@ export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
                 <SettingsSelect
                   label={t("effectLabel")}
                   hint={
-                    values.effect === "fluid"
+                    values.effect === "fluid" && values.mouseInteraction
                       ? t("fluidHint")
                       : values.effect === "equalizer"
                         ? t("eqHint")
@@ -992,6 +1005,15 @@ export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
                   value={values.glow}
                   disabled={saving}
                   onValueChange={controls.glow}
+                />
+              )}
+              {web && (
+                <SettingsSwitch
+                  label={t("mouseInteraction")}
+                  hint={t("mouseHint")}
+                  value={values.mouseInteraction}
+                  disabled={saving}
+                  onValueChange={controls.mouseInteraction}
                 />
               )}
               <SettingsSwitch

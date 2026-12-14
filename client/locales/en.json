@@ -140,5 +140,7 @@
   "bassDepth": "Bass response",
   "eqHint": "Six frequency bands drive the bars. Enable music or preview a test beat in Music.",
   "positionHint": "Position starts at the bottom of the pane (0%), reaches the top of the composer (100%) and continues into chat (150%). Height sets how far the effect rises from there.",
-  "position": "Position"
+  "position": "Position",
+  "mouseInteraction": "Mouse interaction",
+  "mouseHint": "Move the pointer across the glow to stir the effect. Follows animation playback."
 }
