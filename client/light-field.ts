@@ -1,3 +1,4 @@
+import { fluidGrid } from "./fluid";
 import { composerFragment, composerPadding } from "./composer-field";
 import type { ComposerAppearance } from "./appearance";
 // Positions are in CSS pixels so the dot pitch stays constant across window sizes and DPR.
@@ -11,6 +12,7 @@ const fieldHeader = `#version 300 es
 precision highp float;
 uniform vec2 resolution, extent, cursor;
 uniform float phase, panoramic, glowHeight;
+uniform vec3 audio;
 uniform vec3 teal, violet, rose;
 out vec4 pixel;
 
@@ -63,7 +65,7 @@ void main() {
   if (panoramic < .5) fade*=smoothstep(0.,95.,p.x)*smoothstep(0.,95.,extent.x-p.x);
   float alpha=fade*smoothstep(0.,25.,glowHeight)*clamp(.58*mist+.14*band+.78*flecks,0.,.96);
   vec3 color=mix(hue,hue*.58+vec3(.42),clamp(flecks*.9+band*.09,0.,.8));
-  pixel=vec4(color*alpha,alpha);
+  pixel=vec4(color*alpha,alpha)*(1.+audio.x*.35+audio.z*.45);
 }`;
 
 // Only the WebGL operations used by the plugin. Shader/program handles are opaque.
@@ -86,6 +88,17 @@ export interface GL {
     format: number,
     type: number,
     source: object,
+  ): void;
+  texImage2D(
+    target: number,
+    level: number,
+    internalFormat: number,
+    width: number,
+    height: number,
+    border: number,
+    format: number,
+    type: number,
+    pixels: Uint8Array,
   ): void;
   generateMipmap(target: number): void;
   VERTEX_SHADER: number;
@@ -154,6 +167,9 @@ export function createLightField(
     cursor = loc("cursor"),
     resolution = loc("resolution"),
     extent = loc("extent");
+  const fluid = values.effect === "fluid" ? fluidGrid(gl) : null;
+  const audio = loc("audio");
+  let widthCSS = 1;
   const cornerRadius = loc("cornerRadius");
   gl.uniform1f(loc("panoramic"), Number(panoramic));
   const glowHeight = loc("glowHeight");
@@ -179,18 +195,32 @@ export function createLightField(
     ) {
       gl.uniform2f(topLeft, left, padding.top);
       gl.uniform2f(bottomRight, right, padding.bottom);
+      widthCSS = cssWidth;
       gl.viewport(0, 0, width, height);
       gl.uniform1f(cornerRadius, radius);
       gl.uniform2f(resolution, width, height);
       gl.uniform2f(extent, cssWidth, cssHeight);
     },
-    draw(time: number, x: number, y: number, height: number) {
+    draw(
+      time: number,
+      x: number,
+      y: number,
+      height: number,
+      level: number,
+      high: number,
+      beat: number,
+    ) {
+      gl.uniform3f(audio, level, high, beat);
+      const span = panoramic ? 208 : 96;
+      const y0 = y - padding.top - (1 - height / 150) * span * 0.75;
+      fluid?.step(time, x / widthCSS, 0.5 + (y0 < 0 ? y0 / 1.5 : y0) / (2 * span), beat);
       gl.uniform1f(glowHeight, height);
       gl.uniform1f(phase, time);
       gl.uniform2f(cursor, x, y);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     dispose() {
+      fluid?.dispose();
       gl.useProgram(null);
       gl.deleteProgram(program);
     },

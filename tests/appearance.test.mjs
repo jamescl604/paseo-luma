@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { appearance, effectIds } from "../client/appearance.ts";
+import { response } from "../client/response.ts";
+import { effects } from "../client/effects.ts";
+import { fluidGrid } from "../client/fluid.ts";
+
+test("v7 keeps custom colors and leaves audio off", () => {
+  const old = {
+    effect: "blend",
+    palette: "custom:Night",
+    savedGradients: [{ name: "Night", colors: ["#223344", "#334455", "#445566"] }],
+    strength: 42,
+    glowHeight: 80,
+  };
+  const next = appearance.schema.parse(appearance.migrate(old, 7));
+  assert.deepEqual(next, { ...appearance.schema.parse({}), ...old, reactive: false });
+});
+test("every effect has a label and new effects have materials", () => {
+  assert.equal(new Set(effectIds).size, 15);
+  assert.deepEqual(Object.keys(effects).sort(), effectIds.slice(5).sort());
+  for (const locale of ["en", "zh-CN"]) {
+    const labels = JSON.parse(
+      readFileSync(new URL("../client/locales/" + locale + ".json", import.meta.url), "utf8"),
+    );
+    for (const effect of effectIds) assert.ok(labels.effect[effect]);
+  }
+});
+test("response requires opt-in, decays on lost input and honors pause", () => {
+  const read = response(),
+    settings = appearance.schema.parse({});
+  const source = { current: { settings, level: 1, high: 1, bass: 1, beat: 1, stamp: Date.now() } };
+  const frame = () => read(source, true, false, 33);
+  const quiet = { speed: 1, lift: 0, level: 0, beat: 0, high: 0 };
+  assert.deepEqual(frame(), quiet);
+  assert.ok(read(source, true, true, 33).lift > 0);
+  assert.deepEqual(frame(), quiet);
+  settings.reactive = true;
+  const live = frame();
+  assert.ok(live.lift > 0 && live.beat > 0 && live.speed > 1);
+  source.current.stamp = 0;
+  assert.ok(frame().beat < live.beat);
+  assert.deepEqual(read(source, false, false, 33), quiet);
+  settings.sensitivity = 0;
+  assert.deepEqual(frame(), quiet);
+});
+test("fluid texture evolves, reacts to the pointer and releases resources", () => {
+  let deleted = 0;
+  function simulate(pointer) {
+    const frames = [];
+    const grid = fluidGrid({
+      createTexture: () => ({}),
+      bindTexture() {},
+      texParameteri() {},
+      texImage2D(...args) {
+        frames.push(args.at(-1).slice());
+      },
+      deleteTexture() {
+        deleted++;
+      },
+    });
+    grid.step(0, -1, -1, 0);
+    grid.step(0.1, pointer, 0.5, 0.6);
+    grid.dispose();
+    assert.notDeepEqual(frames[0], frames[1]);
+    return frames[1];
+  }
+  assert.notDeepEqual(simulate(-1), simulate(0.5));
+  assert.equal(deleted, 2);
+});

@@ -8,8 +8,8 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["react", "react-native"],
+    "types": ["node", "react", "react-native"],
     "resolveJsonModule": true
   },
-  "include": ["index.client.tsx", "client/**/*.tsx"]
+  "include": ["index.client.tsx", "index.server.ts", "client/**/*.tsx"]
 }

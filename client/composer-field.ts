@@ -1,3 +1,4 @@
+import {effects} from "./effects";
 import { auroraCurtain } from "./aurora-curtain";
 
 export function composerPadding(glow: boolean, panoramic: boolean) {
@@ -26,6 +27,7 @@ vec3 spectrum(float lane) {
 // Each material returns its local colour and emission. Only the selected
 // material is compiled; the breathing field, for example, has no traveling crest.
 const materials = {
+ ...effects,
   curtain:
     auroraCurtain +
     `
@@ -102,10 +104,11 @@ void main() {
   float topFade = t*t*t*(t*(6.*t-15.)+10.);
   float edge = extent.y-p.y;
   if (panoramic < .5) edge = min(edge,min(p.x,extent.x-p.x));
-  float halo = layers.x * smoothstep(0.,25.,glowHeight) * smoothstep(-.4,1.,d) * topFade * smoothstep(0.,18.,edge)
+  float halo = (1.+audio.x*.35+audio.z*.45)*layers.x * smoothstep(0.,25.,glowHeight) * smoothstep(-.4,1.,d) * topFade * smoothstep(0.,18.,edge)
              * envelope * light.a;
   // The rim samples the original material independently of the halo position.
   if (abs(d) < 3.) light = material(vec2(p.x,local.y), vec2(uv.x, local.y/max(size.y,1.)));
+  light.rgb=mix(light.rgb,vec3(1.),audio.y*.18);
   float stroke = 1.-smoothstep(.44-aa, .72+aa, abs(d+.60));
   float reflection = exp(-length(p-cursor)*.021);
   float rim = layers.y * stroke * clamp(.16 + light.a*.88 + reflection*.55,0.,1.);

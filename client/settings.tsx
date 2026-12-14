@@ -1,3 +1,5 @@
+import { Listen, useMusicSource } from "./music";
+import type { MusicSource } from "./appearance";
 import { usePlayback } from "./motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation, useSettings, type PluginSurfaceProps } from "@getpaseo/plugin/client";
@@ -315,6 +317,8 @@ function ComposerPreview({
   moving,
   disabled,
   accent,
+  music,
+  demo,
   onIntensity,
   onChange,
 }: {
@@ -323,6 +327,8 @@ function ComposerPreview({
   moving: boolean;
   disabled: boolean;
   accent: string;
+  music: MusicSource;
+  demo: boolean;
   onIntensity: (value: number) => void;
   onChange: (height: number) => void;
 }) {
@@ -336,12 +342,23 @@ function ComposerPreview({
     const field = decoratePreview(
       root.current,
       card.current,
-      { palette: paletteId, effect: effectId, speed, strength, glow, glowHeight, rim, playback },
+      {
+        music,
+        demo,
+        palette: paletteId,
+        effect: effectId,
+        speed,
+        strength,
+        glow,
+        glowHeight,
+        rim,
+        playback,
+      },
       moving,
     );
     preview.current = field;
     return () => field?.dispose();
-  }, [paletteId, effectId, speed, strength, glow, glowHeight, rim, playback, moving]);
+  }, [music, demo, paletteId, effectId, speed, strength, glow, glowHeight, rim, playback, moving]);
   const effect = t(`effect.${values.effect}`);
   const palette = isCustom(values.palette)
     ? values.palette.slice(7)
@@ -716,7 +733,9 @@ function createStyles({ colors }: Theme) {
   });
 }
 
-export function AppearanceSettings({ theme }: PluginSurfaceProps) {
+export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
+  const [section, setSection] = useState("effectsTab");
+  const [demo, setDemo] = useState(false);
   const styles = useMemo(() => createStyles(theme), [theme]);
   const state = useSettings(appearance);
   const { t } = useTranslation(messages);
@@ -740,6 +759,12 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
       };
     }
     return {
+      reactive: field("reactive"),
+      sensitivity: field("sensitivity"),
+      motion: field("motion"),
+      pulse: field("pulse"),
+      bassLift: field("bassLift"),
+      smoothing: field("smoothing"),
       palette: field("palette"),
       workspaceGradient: field("workspaceGradient"),
       draftBackground: field("draftBackground"),
@@ -753,6 +778,7 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
       speed: field("speed"),
     };
   }, [state]);
+  const music = useMusicSource(state.status === "ready" ? state.values : undefined);
   const moving = usePlayback(state.status === "ready" ? state.values.playback : undefined);
   if (state.status === "loading") return <SettingsRow label={t("loading")} />;
   if (state.status !== "ready")
@@ -764,16 +790,7 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
         />
         <SettingsAction label={t("reload")} actionLabel={t("retry")} onPress={state.reload} />
         {state.status === "invalid" && (
-          <SettingsAction
-            label={t("resetLabel")}
-            actionLabel={t("reset")}
-            onPress={() => {
-              void state.save(
-                { ...appearance.schema.parse({}), savedGradients: values.savedGradients },
-                state.revision,
-              );
-            }}
-          />
+          <SettingsAction label={t("resetLabel")} actionLabel={t("reset")} onPress={state.reset} />
         )}
       </SettingsSection>
     );
@@ -787,131 +804,263 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
         <ComposerPreview
           styles={styles}
           values={values}
-          moving={moving}
+          music={music}
+          demo={demo}
+          moving={demo || moving}
           disabled={saving}
           accent={theme.colors.accent}
           onIntensity={controls.strength}
           onChange={controls.glowHeight}
         />
       )}
-      {web && (
-        <SettingsSection title={t("agentPalette")}>
-          <ColorCards
-            styles={styles}
-            value={values.palette}
-            options={paletteOptions}
-            disabled={saving}
-            onChange={controls.palette}
-          />
-          <GradientEditor
-            values={values}
-            theme={theme}
-            styles={styles}
-            disabled={saving}
-            save={(next) => state.save(next, state.revision)}
-          />
-        </SettingsSection>
-      )}
-      <SettingsSection title={t("speedTitle")}>
-        <SpeedControl
-          styles={styles}
-          value={values.speed}
-          disabled={saving}
-          onChange={controls.speed}
-        />
-      </SettingsSection>
-      <SettingsSection title={web ? t("lighting") : t("buttonAppearance")}>
-        <SettingsCard>
-          {web && (
-            <SettingsSelect
-              label={t("effectLabel")}
-              options={options.effect}
-              value={values.effect}
-              disabled={saving}
-              onValueChange={controls.effect}
-            />
-          )}
-          {!web && (
-            <SettingsSelect
-              label={t("paletteLabel")}
-              options={paletteOptions}
-              value={values.palette}
-              disabled={saving}
-              onValueChange={controls.palette}
-            />
-          )}
-          {!web && (
-            <SettingsSelect
-              label={t("strengthLabel")}
-              options={Array.from(new Set([0, 25, 50, 75, 100, values.strength]))
-                .sort((a, b) => a - b)
-                .map((n) => ({ value: String(n), label: n + "%" }))}
-              value={String(values.strength)}
-              disabled={saving}
-              onValueChange={(s) => controls.strength(Number(s))}
-            />
-          )}
-          {web && (
-            <SettingsSwitch
-              label={t("draft")}
-              hint={t("draftHint")}
-              value={values.draftBackground}
-              disabled={saving}
-              onValueChange={controls.draftBackground}
-            />
-          )}
-          {web && (
-            <SettingsSwitch
-              label={t("glow")}
-              value={values.glow}
-              disabled={saving}
-              onValueChange={controls.glow}
-            />
-          )}
-          <SettingsSwitch
-            label={t("showPill")}
-            hint={t("showPillHint")}
-            value={values.showPill}
-            disabled={saving}
-            onValueChange={controls.showPill}
-          />
-          {web && (
-            <SettingsSwitch
-              label={t("rim")}
-              value={values.rim}
-              disabled={saving}
-              onValueChange={controls.rim}
-            />
-          )}
-        </SettingsCard>
-      </SettingsSection>
-      {web && (
-        <WorkspaceAppearance
-          styles={styles}
-          values={values}
-          foreground={theme.colors.foreground}
-          disabled={saving}
-          onChange={controls.workspaceGradient}
+      {web && values.reactive && moving && !demo && (
+        <Listen
+          source={music}
+          ink={section === "musicTab" ? theme.colors.foreground : undefined}
+          accent={theme.colors.accent}
         />
       )}
-      <SettingsSection title={t("playbackTitle")}>
-        <SettingsCard>
-          <SettingsSelect
-            label={t("playbackLabel")}
-            hint={web ? t("workspacePlaybackHint") : nativeHint}
-            options={options.playback}
-            value={values.playback}
-            disabled={saving}
-            onValueChange={controls.playback}
-          />
-          <SettingsAction
-            label={t("resetLabel")}
-            actionLabel={t("reset")}
-            disabled={saving}
-            onPress={state.reset}
-          />
-        </SettingsCard>
-      </SettingsSection>
+      {web && (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {(["effectsTab", "colorsTab", "musicTab", "workspaceTab"] as const).map((id) => (
+            <Pressable
+              key={id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: section === id }}
+              onPress={() => {
+                setSection(id);
+                setDemo(false);
+              }}
+              style={{
+                flexGrow: 1,
+                paddingVertical: 9,
+                paddingHorizontal: 10,
+                borderRadius: 9,
+                backgroundColor: section === id ? theme.colors.accent : theme.colors.surface2,
+              }}
+            >
+              <Text
+                style={{
+                  textAlign: "center",
+                  fontSize: 13,
+                  color: section === id ? theme.colors.accentForeground : theme.colors.foreground,
+                }}
+              >
+                {t(id)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {web && section === "musicTab" && (
+        <>
+          <SettingsCard>
+            <SettingsSwitch
+              label={t("reactive")}
+              hint={t("reactiveHint", { host: host.label })}
+              disabled={saving}
+              value={values.reactive}
+              onValueChange={controls.reactive}
+            />
+            <SettingsSwitch
+              label={t("demo")}
+              hint={t("demoHint")}
+              value={demo}
+              onValueChange={setDemo}
+            />
+          </SettingsCard>
+          {!moving && !demo && <Text style={styles.caption}>{t("paused")}</Text>}
+          <SettingsSection title={t("response")}>
+            <View style={{ gap: 12 }}>
+              {(["sensitivity", "bassLift", "pulse", "motion", "smoothing"] as const).map((id) => (
+                <PercentSlider
+                  key={id}
+                  label={t(id)}
+                  max={100}
+                  value={values[id]}
+                  disabled={saving}
+                  accent={theme.colors.accent}
+                  styles={styles}
+                  onChange={controls[id]}
+                />
+              ))}
+            </View>
+          </SettingsSection>
+          <SettingsSection title={t("pairings")}>
+            <Text style={styles.caption}>{t("pairHint")}</Text>
+            <View style={styles.gradients}>
+              {(
+                [
+                  ["ambient", "nebula", 32, 22, 20, 85],
+                  ["jazz", "silk", 28, 32, 35, 72],
+                  ["dance", "plasma", 86, 78, 76, 22],
+                  ["rock", "embers", 60, 82, 65, 35],
+                  ["lofi", "bokeh", 30, 30, 25, 80],
+                  ["electronic", "fluid", 72, 62, 70, 48],
+                ] as const
+              ).map(([genre, effect, bassLift, pulse, motion, smoothing]) => (
+                <Pressable
+                  key={genre}
+                  accessibilityRole="button"
+                  disabled={saving}
+                  onPress={() =>
+                    void state.save(
+                      { ...values, effect, bassLift, pulse, motion, smoothing },
+                      state.revision,
+                    )
+                  }
+                  style={[styles.gradientChoice, values.effect === effect && styles.chosenGradient]}
+                >
+                  <Text style={styles.effectName}>{t(genre)}</Text>
+                  <Text style={styles.caption}>{t(`effect.${effect}`)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </SettingsSection>
+        </>
+      )}
+      {section === "colorsTab" && (
+        <>
+          {" "}
+          {web && (
+            <SettingsSection title={t("agentPalette")}>
+              <ColorCards
+                styles={styles}
+                value={values.palette}
+                options={paletteOptions}
+                disabled={saving}
+                onChange={controls.palette}
+              />
+              <GradientEditor
+                values={values}
+                theme={theme}
+                styles={styles}
+                disabled={saving}
+                save={(next) => state.save(next, state.revision)}
+              />
+            </SettingsSection>
+          )}
+        </>
+      )}
+      {(!web || section === "effectsTab") && (
+        <>
+          {" "}
+          <SettingsSection title={web ? t("lighting") : t("buttonAppearance")}>
+            <SettingsCard>
+              {web && (
+                <SettingsSelect
+                  label={t("effectLabel")}
+                  hint={values.effect === "fluid" ? t("fluidHint") : undefined}
+                  options={options.effect}
+                  value={values.effect}
+                  disabled={saving}
+                  onValueChange={controls.effect}
+                />
+              )}
+              {!web && (
+                <SettingsSelect
+                  label={t("paletteLabel")}
+                  options={paletteOptions}
+                  value={values.palette}
+                  disabled={saving}
+                  onValueChange={controls.palette}
+                />
+              )}
+              {!web && (
+                <SettingsSelect
+                  label={t("strengthLabel")}
+                  options={Array.from(new Set([0, 25, 50, 75, 100, values.strength]))
+                    .sort((a, b) => a - b)
+                    .map((n) => ({ value: String(n), label: n + "%" }))}
+                  value={String(values.strength)}
+                  disabled={saving}
+                  onValueChange={(s) => controls.strength(Number(s))}
+                />
+              )}
+              {web && (
+                <SettingsSwitch
+                  label={t("glow")}
+                  value={values.glow}
+                  disabled={saving}
+                  onValueChange={controls.glow}
+                />
+              )}
+              <SettingsSwitch
+                label={t("showPill")}
+                hint={t("showPillHint")}
+                value={values.showPill}
+                disabled={saving}
+                onValueChange={controls.showPill}
+              />
+              {web && (
+                <SettingsSwitch
+                  label={t("rim")}
+                  value={values.rim}
+                  disabled={saving}
+                  onValueChange={controls.rim}
+                />
+              )}
+            </SettingsCard>
+          </SettingsSection>
+          <SettingsSection title={t("speedTitle")}>
+            <SpeedControl
+              styles={styles}
+              value={values.speed}
+              disabled={saving}
+              onChange={controls.speed}
+            />
+          </SettingsSection>
+          <SettingsSection title={t("playbackTitle")}>
+            <SettingsCard>
+              <SettingsSelect
+                label={t("playbackLabel")}
+                hint={web ? t("workspacePlaybackHint") : nativeHint}
+                options={options.playback}
+                value={values.playback}
+                disabled={saving}
+                onValueChange={controls.playback}
+              />
+              <SettingsAction
+                label={t("resetLabel")}
+                actionLabel={t("reset")}
+                disabled={saving}
+                onPress={() => {
+                  void state.save(
+                    { ...appearance.schema.parse({}), savedGradients: values.savedGradients },
+                    state.revision,
+                  );
+                }}
+              />
+            </SettingsCard>
+          </SettingsSection>
+        </>
+      )}
+      {section === "workspaceTab" && (
+        <>
+          {" "}
+          <SettingsCard>
+            {" "}
+            {web && (
+              <SettingsSwitch
+                label={t("draft")}
+                hint={t("draftHint")}
+                value={values.draftBackground}
+                disabled={saving}
+                onValueChange={controls.draftBackground}
+              />
+            )}
+          </SettingsCard>{" "}
+          {web && (
+            <WorkspaceAppearance
+              styles={styles}
+              values={values}
+              foreground={theme.colors.foreground}
+              disabled={saving}
+              onChange={controls.workspaceGradient}
+            />
+          )}
+        </>
+      )}{" "}
       {state.saveError && (
         <SettingsAction
           label={t("saveFailed")}

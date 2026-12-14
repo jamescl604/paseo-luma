@@ -1,3 +1,4 @@
+import { response } from "./response";
 import { atlasColumns, atlasRows, createDraftField, glyphs } from "./draft-field";
 import { composerPadding } from "./composer-field";
 import { createLightField } from "./light-field";
@@ -311,6 +312,7 @@ function mountOptics(
     }
     dirty = false;
   }
+  const analyze = response();
   function draw(now: number) {
     frame = 0;
     if (!visible || doc.hidden || disposed) return;
@@ -329,13 +331,27 @@ function mountOptics(
       dirty = true;
     }
     if (dirty || last === null || now - last >= 1000 / 30 - 1) {
+      const audio = analyze(
+        values.music,
+        moving,
+        !!values.demo,
+        last === null ? 33 : Math.min(160, now - last),
+      );
       if (last !== null && moving)
-        phase += (Math.min(now - last, 160) * 6.28) / period[values.speed];
+        phase += (Math.min(now - last, 160) * 6.28 * audio.speed) / period[values.speed];
       last = now;
       if (dirty) resize();
       if (!field && surface && firefly)
         surface.style.opacity = String(power * Math.min(1, glowHeight / 25));
-      field?.draw(phase, fieldX, fieldY, glowHeight);
+      field?.draw(
+        phase,
+        fieldX,
+        fieldY,
+        glowHeight === 0 ? 0 : Math.min(150, glowHeight + audio.lift),
+        audio.level,
+        audio.high,
+        audio.beat,
+      );
       drawRim();
     }
     if (moving && (field || ctx)) queue();

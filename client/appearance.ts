@@ -1,7 +1,23 @@
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const effectIds = ["firefly", "blend", "breathe", "wave", "curtain"] as const;
+export const effectIds = [
+  "firefly",
+  "blend",
+  "breathe",
+  "wave",
+  "curtain",
+  "nebula",
+  "silk",
+  "northern",
+  "ocean",
+  "embers",
+  "plasma",
+  "bokeh",
+  "beams",
+  "smoke",
+  "fluid",
+] as const;
 export const paletteIds = ["aurora", "dusk", "lagoon", "glacier", "gilded", "orchid"] as const;
 const legacyStrength = { soft: 42, medium: 68, bright: 92 };
 const customKey = z.templateLiteral(["custom:", z.string().min(1).max(48)]);
@@ -26,8 +42,9 @@ export const gradientIds = ["linked", "neon", "amber", "grove", "moon"] as const
 export const appearance = defineSettings({
   id: "appearance",
   scope: "device",
-  version: 7,
+  version: 8,
   migrate(values, fromVersion) {
+    if (fromVersion === 7) return values;
     if (fromVersion >= 1 && fromVersion <= 6) {
       const old = z
         .object({ strength: z.enum(["soft", "medium", "bright"]).default("bright") })
@@ -61,6 +78,12 @@ export const appearance = defineSettings({
   },
   // Captured from paseo-luma appearance v4 on 2026-12-13 for the personal fork.
   schema: z.object({
+    reactive: z.boolean().default(false),
+    sensitivity: z.number().min(0).max(100).default(55),
+    bassLift: z.number().min(0).max(100).default(45),
+    pulse: z.number().min(0).max(100).default(40),
+    motion: z.number().min(0).max(100).default(40),
+    smoothing: z.number().min(0).max(100).default(55),
     savedGradients: z.array(savedGradient).default([]),
     palette: z.union([z.enum(paletteIds), customKey]).default("lagoon"),
     workspaceGradient: z.union([z.enum(gradientIds), customKey]).default("linked"),
@@ -85,10 +108,20 @@ export const palettes = {
   gilded: ["#af6a3c", "#e5ad51", "#e9d58d"],
   orchid: ["#8857c6", "#c777ce", "#edafc9"],
 } as const;
-export type ComposerAppearance = Omit<
+export type ComposerAppearance = Pick<
   Appearance,
-  "draftBackground" | "workspaceGradient" | "showPill" | "savedGradients" | "palette"
-> & { palette: readonly string[] };
+  "glow" | "glowHeight" | "rim" | "playback" | "effect" | "strength" | "speed"
+> & { palette: readonly string[]; demo?: boolean; music: MusicSource };
+export type MusicSource = {
+  current: {
+    level: number;
+    bass: number;
+    beat: number;
+    high: number;
+    stamp: number;
+    settings?: Appearance;
+  };
+};
 
 const workspaceColors = {
   neon: ["#45b8f6", "#8454ea", "#e971d4"],
