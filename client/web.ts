@@ -23,16 +23,21 @@ interface Layer {
     right: number;
   };
   addEventListener(
-    name: "pointermove" | "pointerleave" | "click",
+    name: "pointermove" | "pointerleave" | "click" | "scroll",
     fn: (sample: PointerSample) => void,
   ): void;
   removeEventListener(
-    name: "pointermove" | "pointerleave" | "click",
+    name: "pointermove" | "pointerleave" | "click" | "scroll",
     fn: (sample: PointerSample) => void,
   ): void;
-  style: Record<string, string>;
+  style: Record<string, string> & {
+    setProperty(name: string, value: string): void;
+    removeProperty(name: string): void;
+  };
+  removeAttribute(name: string): void;
   ownerDocument: {
     hidden: boolean;
+    createElement(name: "style"): Layer & { textContent: string };
     createElement(name: "canvas"): CanvasLayer;
     addEventListener(name: "visibilitychange", fn: () => void): void;
     removeEventListener(name: "visibilitychange", fn: () => void): void;
@@ -46,11 +51,8 @@ interface Layer {
   setAttribute(name: string, value: string): void;
 }
 declare const getComputedStyle: (node: Layer) => {
-  backgroundColor: string;
   borderTopLeftRadius: string;
   borderTopWidth: string;
-  position: string;
-  zIndex: string;
 };
 declare const MutationObserver: new (fn: () => void) => {
   observe(node: Layer, options: object): void;
@@ -99,7 +101,7 @@ interface CanvasLayer extends Layer {
   getContext(name: "webgl2", options: object): Parameters<typeof createLightField>[0] | null;
   getContext(name: "2d"): CanvasContext | null;
   addEventListener(
-    name: "pointermove" | "pointerleave" | "click",
+    name: "pointermove" | "pointerleave" | "click" | "scroll",
     fn: (sample: PointerSample) => void,
   ): void;
   addEventListener(
@@ -107,7 +109,7 @@ interface CanvasLayer extends Layer {
     fn: (event: { preventDefault(): void }) => void,
   ): void;
   removeEventListener(
-    name: "pointermove" | "pointerleave" | "click",
+    name: "pointermove" | "pointerleave" | "click" | "scroll",
     fn: (sample: PointerSample) => void,
   ): void;
   removeEventListener(
@@ -139,70 +141,11 @@ function mountOptics(
   values: ComposerAppearance,
   moving: boolean,
   lane: Layer | null = null,
-  pillLayer: Layer | null = null,
-  pillBackdrop: Layer | null = null,
+  pills?: { track: Layer; colors: PillColors },
 ) {
   const doc = card.ownerDocument,
     colors = palettes[values.palette],
     power = intensity[values.strength];
-  // Keep Luma's paint beneath the pill row, soften the halo immediately behind it, and give
-  // each native pill surface the composer's opaque color so the shader cannot tint its label.
-  const pillPosition = pillLayer?.style.position ?? "";
-  const pillZIndex = pillLayer?.style.zIndex ?? "";
-  const pillIsolation = pillLayer?.style.isolation ?? "";
-  if (pillLayer) {
-    if (getComputedStyle(pillLayer).position === "static")
-      pillLayer.style.position = "relative";
-    const currentZIndex = Number.parseInt(getComputedStyle(pillLayer).zIndex, 10);
-    pillLayer.style.zIndex = String(Number.isFinite(currentZIndex) ? Math.max(currentZIndex, 2) : 2);
-    pillLayer.style.isolation = "isolate";
-  }
-  const pillBackdropPosition = pillBackdrop?.style.position ?? "";
-  const pillBackdropFilter = pillBackdrop?.style.backdropFilter ?? "";
-  const pillWebkitBackdropFilter = pillBackdrop?.style.webkitBackdropFilter ?? "";
-  if (pillBackdrop) {
-    if (getComputedStyle(pillBackdrop).position === "static")
-      pillBackdrop.style.position = "relative";
-    pillBackdrop.style.backdropFilter = "blur(10px) saturate(0.68) brightness(0.62)";
-    pillBackdrop.style.webkitBackdropFilter = "blur(10px) saturate(0.68) brightness(0.62)";
-  }
-  const composerSurface = solidColor(getComputedStyle(card).backgroundColor);
-  const pillSurface =
-    composerSurface === "rgba(0, 0, 0, 0)" || composerSurface === "transparent"
-      ? "rgb(20, 23, 27)"
-      : composerSurface;
-  const pillSurfaceStyles = new Map<
-    Layer,
-    { backgroundColor: string; backgroundImage: string }
-  >();
-  function refreshPillSurfaces() {
-    if (!pillBackdrop) return;
-    const surfaces = new Set<Layer>();
-    for (const control of Array.from(pillBackdrop.querySelectorAll('[role="button"]'))) {
-      surfaces.add(control);
-      for (const child of Array.from(control.querySelectorAll("*"))) {
-        const style = getComputedStyle(child);
-        const bounds = child.getBoundingClientRect();
-        if (
-          parseFloat(style.borderTopLeftRadius) >= 8 &&
-          bounds.width >= 32 &&
-          bounds.height >= 18
-        )
-          surfaces.add(child);
-      }
-    }
-    for (const surface of surfaces) {
-      if (!pillSurfaceStyles.has(surface))
-        pillSurfaceStyles.set(surface, {
-          backgroundColor: surface.style.backgroundColor ?? "",
-          backgroundImage: surface.style.backgroundImage ?? "",
-        });
-      if (surface.style.backgroundColor !== pillSurface)
-        surface.style.backgroundColor = pillSurface;
-      if (surface.style.backgroundImage !== "none") surface.style.backgroundImage = "none";
-    }
-  }
-  refreshPillSurfaces();
   function canvas(parent: Layer, layer: string, inset: string, width: string, height: string) {
     const el = doc.createElement("canvas");
     el.setAttribute("aria-hidden", "true");
@@ -238,6 +181,8 @@ function mountOptics(
       `calc(100% + ${top + bottom + 2}px)`,
     );
   }
+  const releasePills =
+    pills && surface && values.glow ? protectPills(pills.track, surface, pills.colors) : undefined;
   const rim =
     firefly && values.rim
       ? canvas(card, "rim", "-1px auto auto -1px", "calc(100% + 2px)", "calc(100% + 2px)")
@@ -451,24 +396,10 @@ function mountOptics(
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
     surface?.remove();
     rim?.remove();
-    if (pillLayer) {
-      pillLayer.style.position = pillPosition;
-      pillLayer.style.zIndex = pillZIndex;
-      pillLayer.style.isolation = pillIsolation;
-    }
-    if (pillBackdrop) {
-      pillBackdrop.style.position = pillBackdropPosition;
-      pillBackdrop.style.backdropFilter = pillBackdropFilter;
-      pillBackdrop.style.webkitBackdropFilter = pillWebkitBackdropFilter;
-    }
-    for (const [surface, styles] of pillSurfaceStyles) {
-      surface.style.backgroundColor = styles.backgroundColor;
-      surface.style.backgroundImage = styles.backgroundImage;
-    }
+    releasePills?.();
   }
   return {
     dispose,
-    refreshPillSurfaces,
     setMoving(next: boolean) {
       if (moving === next) return;
       moving = next;
@@ -476,11 +407,6 @@ function mountOptics(
       sync();
     },
   };
-}
-
-function solidColor(value: string) {
-  const rgb = value.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[\d.]+)?\)$/);
-  return rgb ? `rgb(${rgb[1]}, ${rgb[2]}, ${rgb[3]})` : value;
 }
 
 // The settings preview owns both views, so it can mount the composer renderer directly.
@@ -497,18 +423,83 @@ export function decoratePreview(
 const inputSelector = '[data-testid="message-input-root"]';
 const trackSelector = '[data-testid="composer-track-scroll"]';
 
-function trackStackingLayer(track: Layer | null, boundary: Layer | null) {
-  let layer: Layer | null = track;
-  while (layer && layer !== boundary) {
-    if (getComputedStyle(layer).position === "absolute") return layer;
-    layer = layer.parentElement;
+type PillColors = { foreground: string; surface0: string };
+
+// The chat track and input live in separate stacking contexts. A higher z-index
+// inside the track cannot put its controls above the input's WebGL canvas.
+function protectPills(track: Layer, canvas: CanvasLayer, colors: PillColors) {
+  const selector = 'button, [role="button"]';
+  const sheet = track.ownerDocument.createElement("style");
+  sheet.textContent = `
+    [data-luma-pills] :is(${selector}) {
+      background-color: var(--luma-pill-surface) !important;
+    }
+    [data-luma-pills] :is(${selector}) :is(div, span):not(:empty):not(:has(*)) {
+      color: var(--luma-pill-ink) !important;
+    }
+    [data-luma-pills] :is(${selector}):hover {
+      background-color: color-mix(in srgb, var(--luma-pill-surface) 88%, var(--luma-pill-ink)) !important;
+    }
+  `;
+  track.setAttribute("data-luma-pills", "");
+  track.style.setProperty("--luma-pill-surface", colors.surface0);
+  track.style.setProperty("--luma-pill-ink", colors.foreground);
+  track.prepend(sheet);
+
+  let pills: Layer[] = [];
+  function update() {
+    const box = canvas.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    // Even-odd fill subtracts each rounded button from the painted area.
+    let path = `M0 0H${box.width}V${box.height}H0Z`;
+    const viewport = track.getBoundingClientRect();
+    for (const pill of pills) {
+      const rect = pill.getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.right <= viewport.left || rect.left >= viewport.right)
+        continue;
+      const x = rect.left - box.left;
+      const y = rect.top - box.top;
+      const right = x + rect.width;
+      const bottom = y + rect.height;
+      const r = Math.min(
+        rect.width / 2,
+        rect.height / 2,
+        parseFloat(getComputedStyle(pill).borderTopLeftRadius) || 0,
+      );
+      const arc = `A${r} ${r} 0 0 1`;
+      path +=
+        `M${x + r} ${y}H${right - r}${arc} ${right} ${y + r}V${bottom - r}${arc} ${right - r} ${bottom}` +
+        `H${x + r}${arc} ${x} ${bottom - r}V${y + r}${arc} ${x + r} ${y}Z`;
+    }
+    canvas.style.clipPath = `path(evenodd, "${path}")`;
   }
-  return track;
+  const sizes = new ResizeObserver(update);
+  function observe() {
+    sizes.disconnect();
+    pills = Array.from(track.querySelectorAll(selector)).filter(
+      (pill) => !pill.parentElement?.closest(selector),
+    );
+    for (const el of [track, canvas, ...pills]) sizes.observe(el);
+    update();
+  }
+  const changes = new MutationObserver(observe);
+  changes.observe(track, { childList: true, subtree: true });
+  track.addEventListener("scroll", update);
+  observe();
+  return () => {
+    changes.disconnect();
+    sizes.disconnect();
+    track.removeEventListener("scroll", update);
+    track.removeAttribute("data-luma-pills");
+    track.style.removeProperty("--luma-pill-surface");
+    track.style.removeProperty("--luma-pill-ink");
+    sheet.remove();
+  };
 }
 
 // Bind only the input sharing this particular pill's composer track. A split workspace can
 // contain multiple conversations, including two views of one agent.
-export function decorateComposer(view: View | null, values: ComposerAppearance) {
+export function decorateComposer(view: View | null, values: ComposerAppearance, colors: PillColors) {
   if (Platform.OS !== "web" || !view || (!values.glow && !values.rim)) return;
   const anchor = view as unknown as Layer;
   const track = anchor.closest?.(trackSelector);
@@ -521,6 +512,7 @@ export function decorateComposer(view: View | null, values: ComposerAppearance) 
   }
   if (!scope || scope.querySelectorAll(trackSelector).length !== 1) return;
   const region = scope;
+  const pills = { track, colors };
   let current: Layer | null = null;
   let optics: ReturnType<typeof mountOptics> | undefined;
   let moving = false;
@@ -545,7 +537,6 @@ export function decorateComposer(view: View | null, values: ComposerAppearance) 
         }
       }
     }
-    optics?.refreshPillSurfaces();
     if (current === card) return;
     optics?.dispose();
     current = card;
@@ -557,8 +548,7 @@ export function decorateComposer(view: View | null, values: ComposerAppearance) 
             values,
             moving,
             root.closest('[data-chat-rail-lane="true"]') ?? pane,
-            trackStackingLayer(track, region),
-            track,
+            pills,
           )
         : undefined;
   }
@@ -567,7 +557,7 @@ export function decorateComposer(view: View | null, values: ComposerAppearance) 
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["data-testid", "style"],
+    attributeFilter: ["data-testid"],
   });
   sync();
   return {

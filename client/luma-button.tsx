@@ -37,16 +37,17 @@ export function makeLumaButton(
         return;
       return { palette, glow, rim, playback, effect, strength, speed };
     }, [palette, glow, rim, playback, effect, strength, speed]);
+    const { foreground, surface0 } = theme.colors;
     const decoration = useRef<ReturnType<typeof decorateComposer>>(undefined);
     useEffect(() => {
       if (!composer) return;
-      const field = decorateComposer(view.current, composer);
+      const field = decorateComposer(view.current, composer, { foreground, surface0 });
       decoration.current = field;
       return () => {
         field?.dispose();
         decoration.current = undefined;
       };
-    }, [composer]);
+    }, [composer, foreground, surface0]);
     useEffect(() => {
       decoration.current?.setMoving(moving);
     }, [composer, moving]);
