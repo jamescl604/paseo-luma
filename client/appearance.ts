@@ -17,6 +17,10 @@ export const effectIds = [
   "beams",
   "smoke",
   "fluid",
+  "snow",
+  "cipher",
+  "equalizer",
+  "flames",
 ] as const;
 export const paletteIds = ["aurora", "dusk", "lagoon", "glacier", "gilded", "orchid"] as const;
 const legacyStrength = { soft: 42, medium: 68, bright: 92 };
@@ -31,6 +35,7 @@ export function gradientKey(name: string): `custom:${string}` {
   return `custom:${name}`;
 }
 
+export const reactionIds = ["flow", "ripple", "prism", "bounce"] as const;
 export const playbackIds = ["system", "on", "running", "off"] as const;
 const legacyHeights = { compact: 25, low: 50, standard: 100, tall: 150 } as const;
 export const speedIds = ["slow", "normal", "fast"] as const;
@@ -42,9 +47,9 @@ export const gradientIds = ["linked", "neon", "amber", "grove", "moon"] as const
 export const appearance = defineSettings({
   id: "appearance",
   scope: "device",
-  version: 8,
+  version: 9,
   migrate(values, fromVersion) {
-    if (fromVersion === 7) return values;
+    if (fromVersion === 8 || fromVersion === 7) return values;
     if (fromVersion >= 1 && fromVersion <= 6) {
       const old = z
         .object({ strength: z.enum(["soft", "medium", "bright"]).default("bright") })
@@ -78,6 +83,7 @@ export const appearance = defineSettings({
   },
   // Captured from paseo-luma appearance v4 on 2026-12-13 for the personal fork.
   schema: z.object({
+    reaction: z.enum(reactionIds).default("flow"),
     reactive: z.boolean().default(false),
     sensitivity: z.number().min(0).max(100).default(55),
     bassLift: z.number().min(0).max(100).default(45),
@@ -118,6 +124,7 @@ export type MusicSource = {
     bass: number;
     beat: number;
     high: number;
+    bands?: number[];
     stamp: number;
     settings?: Appearance;
   };

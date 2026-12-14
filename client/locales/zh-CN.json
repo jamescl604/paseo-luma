@@ -60,7 +60,11 @@
     "bokeh": "散景",
     "beams": "光束",
     "smoke": "烟雾",
-    "fluid": "流体模拟"
+    "fluid": "流体模拟",
+    "snow": "飘雪",
+    "cipher": "代码雨",
+    "equalizer": "均衡器",
+    "flames": "火焰"
   },
   "speed": {
     "slow": "慢速",
@@ -108,7 +112,7 @@
   "motion": "动态响应",
   "smoothing": "平滑度",
   "pairings": "音乐搭配",
-  "pairHint": "选择效果和响应设置，保留当前颜色。",
+  "pairHint": "设置特效、低音响应、亮度、动态和顺滑度，保留配色与响应方式。",
   "ambient": "氛围",
   "jazz": "爵士",
   "dance": "舞曲",
@@ -125,5 +129,20 @@
   "allSettings": "全部 Luma 设置",
   "quickMusic": "使用 {{host}} 上的全部 Windows 播放声音，包括通话。",
   "musicPaused": "动画已暂停，请检查特效中的播放设置。",
-  "musicRunning": "仅在 Agent 运行时响应。"
+  "musicRunning": "仅在 Agent 运行时响应。",
+  "reactionLabel": "响应方式",
+  "reaction": {
+    "flow": "流动",
+    "ripple": "涟漪",
+    "prism": "棱镜",
+    "bounce": "弹跳"
+  },
+  "reactionHint": {
+    "flow": "低音让光线缓缓弯曲，光晕高度保持稳定。",
+    "ripple": "节拍从输入框中心向两侧扩散。",
+    "prism": "低音和高音改变配色，动画速度保持稳定。",
+    "bounce": "原有的节拍抬升和加速效果。"
+  },
+  "bassDepth": "低音响应",
+  "eqHint": "六个频段驱动音柱。在音乐页开启音乐或预览测试节拍。"
 }

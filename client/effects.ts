@@ -85,6 +85,71 @@ export const effects = {
     float wisps=cloud(a*2.+vec2(f,-f)*4.);
     float curl=exp(-abs(f+.27*wisps-.64)*11.);
     return vec4(mix(spectrum(v.x),spectrum(x),.46),.11+.72*curl+.16*wisps);`),
+  snow: wrap(`
+    float flakes=0.;
+    for(int i=0;i<3;i++){
+      float layer=float(i),pitch=18.+layer*15.;
+      vec2 pos=p/pitch;
+      pos.x+=.52*sin(t*.6+layer*2.)+.23*sin(pos.y*.68+t*.84);
+      pos.y-=t*(.74+.14*layer);
+      vec2 cell=floor(pos),z=fract(pos)-.5;
+      float seed=hash(cell+layer*52.);
+      z-=.55*(vec2(seed,hash(cell+7.))-.5);
+      float r=length(z)*pitch;
+      float a=atan(z.y,z.x)+seed*6.+t*.27;
+      float size=.9+.65*layer+.6*seed;
+      float arms=.68+.44*pow(abs(cos(3.*a)),5.);
+      flakes+=step(.42,seed)*(.6+.3*layer)*((1.-smoothstep(size*arms-.55,size*arms+.55,r))+.22*exp(-.4*r));
+    }
+    return vec4(mix(spectrum(uv.x),vec3(.96,.985,1.),.36+.64*min(1.,flakes)),.085+.12*cloud(q*.8+t*.05)+flakes*1.6);`),
+  cipher: wrap(`
+    // Original 3x5 bitmapped alphabet, stepped in independently timed columns.
+    vec2 cellSize=vec2(12.,16.);
+    float column=floor(p.x/cellSize.x),seed=hash(vec2(column,19.));
+    vec2 grid=p/cellSize;
+    float head=floor(t*(3.+seed*6.)+seed*87.);
+    float age=mod(head-floor(grid.y),18.);
+    vec2 dotPos=fract(grid)*vec2(5.,7.)-1.;
+    ivec2 bitXY=ivec2(floor(dotPos));
+    int glyph=int(hash(vec2(column,floor(grid.y)+floor(t*.9+seed)*17.))*8.);
+    const int letters[8]=int[8](31599,11415,29671,29647,23497,31183,31215,29257);
+    int bitNo=clamp(bitXY.y*3+bitXY.x,0,14);
+    float mark=float((letters[glyph]>>bitNo)&1);
+    if(any(lessThan(dotPos,vec2(0.)))||any(greaterThanEqual(dotPos,vec2(3.,5.))))mark=0.;
+    vec2 edge=abs(fract(dotPos)-.5);
+    mark*=1.-smoothstep(.32,.5,max(edge.x,edge.y));
+    float tail=exp(-age*.21/(1.+reaction.x*(.7+.6*sin(column*.82+phase))));
+    vec3 ink=mix(mix(spectrum(seed),vec3(.14,1.,.47),.58),vec3(1.),.89*step(age,.1));
+    return vec4(ink,.04+tail*(.17+mark*2.4));`),
+  equalizer: wrap(`
+    float bins=2.*floor(clamp(extent.x/34.,10.,60.));
+    float col=floor(uv.x*bins);
+    float lane=abs((col+.5)/bins-.5)*2.;
+    float band=clamp(lane*5.,0.,4.999);
+    float levels[6]=float[6](lows.x,lows.y,lows.z,highs.x,highs.y,highs.z);
+    int i=int(band);
+    float energy=mix(levels[i],levels[i+1],fract(band));
+    float variation=.84+.16*sin(col*3.72+t*.86)+reaction.x*.15*sin(lane*8.-t)+.18*rippleAt(uv.x);
+    float y=h-.5*(1.-glowHeight/150.);
+    float reach=(.12+.045*sin(col*.65+t*1.3)+1.24*sqrt(energy))*variation;
+    float edge=abs(fract(uv.x*bins)-.5);
+    float led=1.-smoothstep(.37,.46,edge);
+    float stripes=.45+.55*smoothstep(.08,.24,fract(y*18.));
+    float top=exp(-abs(y-reach)*65.);
+    float bar=(1.-smoothstep(reach-.012,reach+.012,y))*smoothstep(-.04,.03,y);
+    vec3 hue=spectrum(clamp(lane*.65+max(y,0.)*.45,0.,1.));
+    return vec4(mix(hue,vec3(1.),top*.78),.055+led*(bar*stripes*1.55+top*1.6)+bar*.2);`),
+  flames: wrap(`
+    float y=h-.5*(1.-glowHeight/150.);
+    vec2 flame=vec2(x*17.,y*2.8-t*1.35);
+    float curl=cloud(flame*.63+vec2(t*.27,0.));
+    flame.x+=3.8*(curl-.5)+.36*sin(y*7.-t*1.3);
+    float fuel=cloud(flame)+.26*cloud(flame*2.4-t*.35);
+    float heat=fuel*1.65-.93*max(y,0.)+.18*audio.z;
+    float fire=smoothstep(.18,.56,heat)*smoothstep(-.8,0.,y);
+    vec3 base=mix(spectrum(uv.x),vec3(1.,.21,.025),.75);
+    vec3 core=mix(base,vec3(1.,.73,.12),smoothstep(.44,1.,heat));
+    return vec4(mix(core,vec3(1.,.97,.78),smoothstep(.9,1.32,heat)),.07+fire*(.73+.67*heat));`),
   fluid: `uniform sampler2D dye;
   vec4 material(vec2 p,vec2 uv){
     vec2 pos=vec2(uv.x,clamp((p.y+mix(96.,208.,panoramic))/mix(192.,416.,panoramic),0.,1.));

@@ -1,4 +1,4 @@
-import {effects} from "./effects";
+import { effects } from "./effects";
 import { auroraCurtain } from "./aurora-curtain";
 
 export function composerPadding(glow: boolean, panoramic: boolean) {
@@ -27,7 +27,7 @@ vec3 spectrum(float lane) {
 // Each material returns its local colour and emission. Only the selected
 // material is compiled; the breathing field, for example, has no traveling crest.
 const materials = {
- ...effects,
+  ...effects,
   curtain:
     auroraCurtain +
     `
@@ -88,7 +88,11 @@ void main() {
   float lightY = local.y - offset;
   float sampleY = lightY < 0. ? lightY / 1.5 : lightY;
   vec2 uv = vec2(p.x/extent.x, sampleY/max(size.y,1.));
-  vec4 light = material(vec2(p.x,sampleY), uv);
+  vec2 drift=currentAt(vec2(p.x,sampleY));
+  #ifdef FIXED_COLUMNS
+    drift=vec2(0.);
+  #endif
+  vec4 light = material(vec2(p.x,sampleY)+drift, uv+drift/vec2(extent.x,max(size.y,1.)));
   // Anchor the light to the top of the composer in CSS pixels. The same cross
   // section runs behind the card and out to each pane edge, including in preview.
   float bend = sin(uv.x*8.6-phase*.72);
@@ -108,7 +112,7 @@ void main() {
              * envelope * light.a;
   // The rim samples the original material independently of the halo position.
   if (abs(d) < 3.) light = material(vec2(p.x,local.y), vec2(uv.x, local.y/max(size.y,1.)));
-  light.rgb=mix(light.rgb,vec3(1.),audio.y*.18);
+  light.rgb=tintMusic(mix(light.rgb,vec3(1.),audio.y*.18),uv.x);
   float stroke = 1.-smoothstep(.44-aa, .72+aa, abs(d+.60));
   float reflection = exp(-length(p-cursor)*.021);
   float rim = layers.y * stroke * clamp(.16 + light.a*.88 + reflection*.55,0.,1.);
@@ -120,5 +124,6 @@ void main() {
 }`;
 
 export function composerFragment(header: string, effect: keyof typeof materials) {
-  return header + common + materials[effect] + output;
+  const columns = effect === "equalizer" || effect === "cipher" ? "\n#define FIXED_COLUMNS\n" : "";
+  return header + common + columns + materials[effect] + output;
 }

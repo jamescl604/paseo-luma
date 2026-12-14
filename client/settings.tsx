@@ -17,6 +17,7 @@ import {
   gradientColors,
   gradientIds,
   effectIds,
+  reactionIds,
   paletteIds,
   playbackIds,
   speedIds,
@@ -759,6 +760,7 @@ export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
       };
     }
     return {
+      reaction: field("reaction"),
       reactive: field("reactive"),
       sensitivity: field("sensitivity"),
       motion: field("motion"),
@@ -871,11 +873,21 @@ export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
           </SettingsCard>
           {!moving && !demo && <Text style={styles.caption}>{t("paused")}</Text>}
           <SettingsSection title={t("response")}>
+            <SettingsCard>
+              <SettingsSelect
+                label={t("reactionLabel")}
+                hint={t(`reactionHint.${values.reaction}`)}
+                options={reactionIds.map((value) => ({ value, label: t(`reaction.${value}`) }))}
+                value={values.reaction}
+                disabled={saving}
+                onValueChange={controls.reaction}
+              />
+            </SettingsCard>
             <View style={{ gap: 12 }}>
               {(["sensitivity", "bassLift", "pulse", "motion", "smoothing"] as const).map((id) => (
                 <PercentSlider
                   key={id}
-                  label={t(id)}
+                  label={t(id === "bassLift" && values.reaction !== "bounce" ? "bassDepth" : id)}
                   max={100}
                   value={values[id]}
                   disabled={saving}
@@ -950,7 +962,13 @@ export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
               {web && (
                 <SettingsSelect
                   label={t("effectLabel")}
-                  hint={values.effect === "fluid" ? t("fluidHint") : undefined}
+                  hint={
+                    values.effect === "fluid"
+                      ? t("fluidHint")
+                      : values.effect === "equalizer"
+                        ? t("eqHint")
+                        : undefined
+                  }
                   options={options.effect}
                   value={values.effect}
                   disabled={saving}

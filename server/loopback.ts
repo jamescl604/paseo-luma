@@ -33,8 +33,21 @@ interface Capture {
 }
 class Meter {
  double low,mid,level,bass,high,average,pulse,peak;
+ // Constant-Q band-pass filters. Energy is accumulated per output packet.
+ readonly double[] centers={65,160,400,1000,2500,6300};
+ readonly double[] g=new double[6],a1=new double[6],a2=new double[6],z1=new double[6],z2=new double[6],energy=new double[6];
+ public Meter(int rate=48000){
+   for(int j=0;j<6;j++){
+     double w=2*Math.PI*Math.Min(rate*.45,centers[j])/rate, alpha=Math.Sin(w)/2.4;
+     g[j]=alpha/(1+alpha);a1[j]=-2*Math.Cos(w)/(1+alpha);a2[j]=(1-alpha)/(1+alpha);
+   }
+ }
  int count,hold;
  public void Feed(double v,double a,double b) {
+   for(int j=0;j<6;j++){
+     double y=g[j]*v+z1[j];
+     z1[j]=z2[j]-a1[j]*y;z2[j]=-g[j]*v-a2[j]*y;energy[j]+=y*y;
+   }
    low+=a*(v-low); mid+=b*(v-mid);
    level+=v*v; bass+=low*low; high+=(v-mid)*(v-mid); count++;
  }
@@ -46,13 +59,17 @@ class Meter {
    double gain=Math.Min(8,.14/Math.Max(.001,peak));
    if(--hold<=0 && kick>average*1.45+.003){pulse=Math.Min(1,kick*gain*10);hold=4;}
    average+=.14*(kick-average);
-   Console.WriteLine("{0} {1} {2} {3}",Scale(rms*gain*4),Scale(kick*gain*6),Scale(pulse),Scale(Math.Sqrt(high/n)*gain*10));
+   Console.Write("{0} {1} {2} {3}",Scale(rms*gain*4),Scale(kick*gain*6),Scale(pulse),Scale(Math.Sqrt(high/n)*gain*10));
+   for(int j=0;j<6;j++){
+     Console.Write(" "+Scale(Math.Sqrt(energy[j]/n)*gain*(6+j*1.5)));energy[j]=0;
+   }
+   Console.WriteLine();
    count=0;level=bass=high=0;pulse*=.61;
  }
  static void Main(string[] args){
    if(args.Length>0 && args[0]=="test"){
      var test=new Meter();
-     for(int k=0;k<24;k++){for(int i=0;i<2400;i++)test.Feed(k%10==0?.25*Math.Sin(i*Math.PI/300):0,.02,.35);test.Emit();}
+     for(int k=0;k<24;k++){for(int i=0;i<2400;i++)test.Feed(k%4==0?.25*Math.Sin(i*2*Math.PI*test.centers[k/4]/48000):0,.02,.35);test.Emit();}
      return;
    }
    // Stop even if the parent is killed without running its cleanup.
@@ -74,7 +91,7 @@ class Meter {
    Marshal.FreeCoTaskMem(fmt);
    id=typeof(Capture).GUID;client.Service(ref id,out obj);Capture capture=(Capture)obj;
    double a=1-Math.Exp(-2*Math.PI*155/rate), b=1-Math.Exp(-2*Math.PI*3600/rate);
-   var m=new Meter();byte[] bytes=new byte[rate*stride];
+   var m=new Meter(rate);byte[] bytes=new byte[rate*stride];
    var clock=Stopwatch.StartNew();int ticks=0;
    client.Start();
    while(true){

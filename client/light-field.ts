@@ -1,3 +1,4 @@
+import type { ReactionFrame } from "./response";
 import { fluidGrid } from "./fluid";
 import { composerFragment, composerPadding } from "./composer-field";
 import type { ComposerAppearance } from "./appearance";
@@ -12,10 +13,26 @@ const fieldHeader = `#version 300 es
 precision highp float;
 uniform vec2 resolution, extent, cursor;
 uniform float phase, panoramic, glowHeight;
-uniform vec3 audio;
+uniform vec3 audio, reaction, lows, highs;
+uniform float ringAge;
 uniform vec3 teal, violet, rose;
 out vec4 pixel;
 
+// Warp only material coordinates. Keep the edge, opacity mask and card still.
+float rippleAt(float u){
+  float r=abs(u-.5)*2.-ringAge*1.65;
+  return reaction.y*exp(-r*r*19.)*cos(r*19.);
+}
+vec2 currentAt(vec2 p){
+  float x=p.x/extent.x;
+  vec2 drift=vec2(54.*sin(9.*x+phase*.72+p.y*.026),18.*sin(x*12.-phase*.63));
+  return drift*reaction.x+vec2(0.,24.*rippleAt(x));
+}
+vec3 tintMusic(vec3 rgb,float x){
+  float w=.5+.5*sin(x*8.+phase*.4+reaction.z*5.);
+  vec3 tint=mix(mix(teal,violet,min(1.,w*2.)),rose,smoothstep(.5,1.,w));
+  return mix(rgb,clamp(tint,0.,1.),min(.86,reaction.z))*(1.+.42*rippleAt(x));
+}
 float hash(vec2 p) {
   vec3 h = fract(p.xyx * vec3(.11369,.13787,.09987));
   h += dot(h, h.yzx + 19.19);
@@ -37,9 +54,10 @@ const fireflyFragment =
 void main() {
   vec2 uv=gl_FragCoord.xy/resolution;
   vec2 p=vec2(uv.x,1.0-uv.y)*extent;
-  float shifted=p.y-(1.-glowHeight/150.)*72.;
+  vec2 driftXY=currentAt(p);
+  float shifted=p.y+driftXY.y-(1.-glowHeight/150.)*72.;
   float lightY=shifted<144. ? shifted/1.5 : shifted-48.;
-  float t=phase, u=uv.x;
+  float t=phase, u=uv.x+driftXY.x/extent.x;
   vec2 field=vec2(u*3.8, lightY*.011);
   float drift=cloud(field+vec2(-t*.14,t*.064));
   float fold=cloud(field*1.7+vec2(drift*1.8,t*.11));
@@ -65,6 +83,7 @@ void main() {
   if (panoramic < .5) fade*=smoothstep(0.,95.,p.x)*smoothstep(0.,95.,extent.x-p.x);
   float alpha=fade*smoothstep(0.,25.,glowHeight)*clamp(.58*mist+.14*band+.78*flecks,0.,.96);
   vec3 color=mix(hue,hue*.58+vec3(.42),clamp(flecks*.9+band*.09,0.,.8));
+  color=tintMusic(color,u);
   pixel=vec4(color*alpha,alpha)*(1.+audio.x*.35+audio.z*.45);
 }`;
 
@@ -168,7 +187,11 @@ export function createLightField(
     resolution = loc("resolution"),
     extent = loc("extent");
   const fluid = values.effect === "fluid" ? fluidGrid(gl) : null;
-  const audio = loc("audio");
+  const audio = loc("audio"),
+    reaction = loc("reaction"),
+    age = loc("ringAge"),
+    lo = loc("lows"),
+    hi = loc("highs");
   let widthCSS = 1;
   const cornerRadius = loc("cornerRadius");
   gl.uniform1f(loc("panoramic"), Number(panoramic));
@@ -201,16 +224,15 @@ export function createLightField(
       gl.uniform2f(resolution, width, height);
       gl.uniform2f(extent, cssWidth, cssHeight);
     },
-    draw(
-      time: number,
-      x: number,
-      y: number,
-      height: number,
-      level: number,
-      high: number,
-      beat: number,
-    ) {
+    draw(time: number, x: number, y: number, height: number, frame: ReactionFrame) {
+      const { level, high, beat, bands } = frame;
       gl.uniform3f(audio, level, high, beat);
+      gl.uniform3f(reaction, frame.flow, frame.ripple, frame.prism);
+      gl.uniform1f(age, frame.age);
+      if (lo && hi) {
+        gl.uniform3f(lo, bands[0], bands[1], bands[2]);
+        gl.uniform3f(hi, bands[3], bands[4], bands[5]);
+      }
       const span = panoramic ? 208 : 96;
       const y0 = y - padding.top - (1 - height / 150) * span * 0.75;
       fluid?.step(time, x / widthCSS, 0.5 + (y0 < 0 ? y0 / 1.5 : y0) / (2 * span), beat);

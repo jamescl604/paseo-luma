@@ -12,16 +12,22 @@ Luma adds a moving halo and a fine illuminated border to the agent composer in P
 
 On desktop and web, click **Luma** at the bottom of the sidebar. Choose an effect, shuffle to a different one or toggle **React to music** without leaving the chat. **All Luma settings** opens the full panel. You can also open **Settings → Plugins → Luma Plus**. Height and intensity sit below the preview. The Luma shortcut above the composer is optional and hidden by default.
 
-- **Effects** offers 15 styles. Try Nebula or Smoke for drifting clouds, Liquid Silk or Ocean for smooth waves, and Northern Lights or Light Beams for shafts of color. Embers, Plasma and Bokeh emphasize bright details. Move your pointer through Fluid Simulation to stir its three colors. The ten new styles require WebGL2.
+- **Effects** offers 19 styles. Try Nebula or Smoke for drifting clouds, Liquid Silk or Ocean for smooth waves, and Northern Lights or Light Beams for shafts of color. Embers, Plasma and Bokeh emphasize bright details. Move your pointer through Fluid Simulation to stir its three colors. Snowfall layers drifting flakes, Code Rain draws cascading digits, and Flames sends warm plumes up from the composer. Equalizer mirrors six measured frequency bands from bass at the center to treble at the edges. These effects require WebGL2.
 - **Colors** lets you save a custom three-color gradient or extract colors from an image.
 - **Music** offers a silent 120 BPM test in the preview. For live playback, enable **React to music** and check the meter. Start with Electronic for Fluid Simulation, Dance for Plasma, Rock for Embers, Jazz for Liquid Silk, Ambient for Nebula or Lo-fi for Bokeh. These shortcuts set the effect, bass lift, brightness pulse, motion and smoothing. They preserve your palette, sensitivity and audio switch.
 - **Workspace** controls the separate New workspace background and its gradient.
+
+### Choose a reaction in Music
+
+**Flow** gently bends the light and keeps the glow anchored. It is the new default, including when upgrading. Try it with Smoke or Liquid Silk. **Ripple** sends a wave outward on each beat. **Prism** changes the color mix at a steady speed. **Bounce** restores the original vertical movement and acceleration.
+
+Equalizer bars use the same frequency data in every style. Flow changes the bar heights and Code Rain trail lengths while keeping columns straight. Use **Preview a test beat** to try the bars without enabling live music.
 
 ### How music works
 
 Music is off by default. While enabled and animating, Luma samples the **Windows daemon host's default playback device** through WASAPI loopback. This includes calls, notifications and any other apps using that output. The helper processes samples in memory, never uses the microphone and sends only numeric levels and beat pulses to Paseo. It stops when the last listener disconnects. It detects bass attacks, without identifying songs, tempo or genre.
 
-The first use builds a temporary helper using the 64-bit .NET Framework C# compiler on the host. If the meter is unavailable, check the compiler and default output. If it stays quiet, check where your music app is playing and choose **Always animate** under Effects. Increase sensitivity for soft passages or smoothing for a gentler response. Leave some room below 150% height for bass lift.
+The first use builds a temporary helper using the 64-bit .NET Framework C# compiler on the host. If the meter is unavailable, check the compiler and default output. If it stays quiet, check where your music app is playing and choose **Always animate** under Effects. Increase sensitivity for soft passages or smoothing for a gentler response. In Bounce mode, leave some room below 150% height for bass lift.
 
 ## Install from GitHub
 

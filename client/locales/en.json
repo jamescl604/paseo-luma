@@ -60,7 +60,11 @@
     "bokeh": "Bokeh",
     "beams": "Light Beams",
     "smoke": "Smoke",
-    "fluid": "Fluid Simulation"
+    "fluid": "Fluid Simulation",
+    "snow": "Snowfall",
+    "cipher": "Code Rain",
+    "equalizer": "Equalizer",
+    "flames": "Flames"
   },
   "speed": {
     "slow": "Slow",
@@ -108,7 +112,7 @@
   "motion": "Motion response",
   "smoothing": "Smoothing",
   "pairings": "Music pairings",
-  "pairHint": "Choose a starting point for the effect, lift, pulse, motion and smoothing. Your colors stay the same.",
+  "pairHint": "Sets the effect, bass response, pulse, motion and smoothing. Keeps your colors and reaction style.",
   "ambient": "Ambient",
   "jazz": "Jazz",
   "dance": "Dance",
@@ -125,5 +129,20 @@
   "allSettings": "All Luma settings",
   "quickMusic": "Uses all Windows playback on {{host}}, including calls.",
   "musicPaused": "Animation is paused. Check playback in Effects.",
-  "musicRunning": "Reacts while the agent runs."
+  "musicRunning": "Reacts while the agent runs.",
+  "reactionLabel": "Reaction style",
+  "reaction": {
+    "flow": "Flow",
+    "ripple": "Ripple",
+    "prism": "Prism",
+    "bounce": "Bounce"
+  },
+  "reactionHint": {
+    "flow": "Bass bends the light into slow currents. The glow stays anchored.",
+    "ripple": "Beats send waves out from the center of the composer.",
+    "prism": "Bass and treble shift the palette while the motion stays steady.",
+    "bounce": "The original vertical lift and speed boost on each beat."
+  },
+  "bassDepth": "Bass response",
+  "eqHint": "Six frequency bands drive the bars. Enable music or preview a test beat in Music."
 }

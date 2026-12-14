@@ -8,7 +8,14 @@ import { createInterface } from "node:readline";
 import { source } from "./server/loopback";
 import { meter } from "./shared/music";
 type Sample = ReturnType<typeof meter.event.parse>;
-const error: Sample = { level: 0, bass: 0, beat: 0, high: 0, error: true };
+const error: Sample = {
+  bands: [0, 0, 0, 0, 0, 0],
+  level: 0,
+  bass: 0,
+  beat: 0,
+  high: 0,
+  error: true,
+};
 export default function contribute(server: PluginServerContext) {
   const listeners = new Set<(data: Sample) => void>();
   let child: ChildProcess | undefined,
@@ -50,9 +57,9 @@ export default function contribute(server: PluginServerContext) {
       child = proc;
       const lines = createInterface({ input: proc.stdout });
       lines.on("line", (line) => {
-        if (child !== proc || !/^\d+ \d+ \d+ \d+$/.test(line)) return;
-        const [level, bass, beat, high] = line.split(" ").map((n) => Number(n) / 1000);
-        broadcast({ level, bass, beat, high, error: false });
+        if (child !== proc || !/^\d+(?: \d+){9}$/.test(line)) return;
+        const [level, bass, beat, high, ...bands] = line.split(" ").map((n) => Number(n) / 1000);
+        broadcast({ level, bass, beat, high, bands, error: false });
       });
       proc.on("error", () => {
         if (child === proc) broadcast(error);

@@ -7,6 +7,7 @@ export const meter = defineSubscription({
     level: z.number(),
     bass: z.number(),
     beat: z.number(),
+    bands: z.array(z.number().min(0).max(1)).length(6),
     high: z.number(),
     error: z.boolean(),
   }),

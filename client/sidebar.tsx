@@ -26,6 +26,10 @@ const icons: Record<Appearance["effect"], string> = {
   beams: "Sun",
   smoke: "Cloud",
   fluid: "Droplets",
+  snow: "Snowflake",
+  cipher: "Binary",
+  equalizer: "AudioLines",
+  flames: "FlameKindling",
 };
 
 export function makeSidebarItem(openSettings: () => void) {
@@ -95,7 +99,7 @@ export function makeSidebarItem(openSettings: () => void) {
           </View>
         </View>
         <ScrollView
-          style={{ maxHeight: 300, flexShrink: 1 }}
+          style={{ maxHeight: 370, flexShrink: 1 }}
           contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}
         >
           {([...effectIds, "shuffle"] as const).map((id) => {

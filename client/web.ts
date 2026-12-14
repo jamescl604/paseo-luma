@@ -348,9 +348,7 @@ function mountOptics(
         fieldX,
         fieldY,
         glowHeight === 0 ? 0 : Math.min(150, glowHeight + audio.lift),
-        audio.level,
-        audio.high,
-        audio.beat,
+        audio,
       );
       drawRim();
     }
