@@ -22,6 +22,15 @@
   "draft": "新对话互动背景",
   "draftHint": "进入时字符短暂横移。划过留下浅水纹，点击空白处泛起更大的涟漪。",
   "glow": "彩色背景光晕",
+  "showPill": "显示 Luma 胶囊按钮",
+  "showPillHint": "在每个聊天输入框上方添加设置快捷方式。隐藏按钮不影响光效。",
+  "glowHeightLabel": "光晕高度",
+  "glowHeight": {
+    "compact": "紧凑 · 25%",
+    "low": "低 · 50%",
+    "standard": "标准 · 100%",
+    "tall": "高 · 150%"
+  },
   "rim": "圆角流光描边",
   "workspaceGradients": "新工作区渐变",
   "playbackTitle": "播放偏好",

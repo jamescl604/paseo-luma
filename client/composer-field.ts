@@ -1,7 +1,7 @@
 import { auroraCurtain } from "./aurora-curtain";
 
-export function composerPadding(glow: boolean, panoramic: boolean) {
-  return glow ? { x: 64, top: panoramic ? 208 : 96, bottom: 24 } : { x: 0, top: 0, bottom: 0 };
+export function composerPadding(glow: boolean, panoramic: boolean, scale: number) {
+  return glow ? { x: 64, top: (panoramic ? 208 : 96) * scale, bottom: 24 } : { x: 0, top: 0, bottom: 0 };
 }
 
 // All distances here are in logical pixels. Both the outline and the surrounding
@@ -81,6 +81,8 @@ void main() {
   float d = roundedDistance(local-size*.5, size*.5, r);
   float aa = max(.36,.55*fwidth(d));
   if (d < -2.) {pixel = vec4(0.); return;}
+  // Scale only the light above the card, leaving the rim and cutout in CSS pixels.
+  if (local.y < 0.) local.y /= glowScale;
   vec2 uv = vec2(p.x/extent.x, local.y/max(size.y,1.));
   vec4 light = material(vec2(p.x,local.y), uv);
   // Anchor the light to the top of the composer in CSS pixels. The same cross

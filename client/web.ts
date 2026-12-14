@@ -4,6 +4,7 @@ import { createLightField } from "./light-field";
 import { Platform } from "react-native";
 import type { View } from "react-native";
 import {
+  glowScale,
   intensity,
   palettes,
   period,
@@ -166,10 +167,12 @@ function mountOptics(
   // WebGL surface with a rounded cutout, so rim and halo share a phase and a context.
   const firefly = values.effect === "firefly";
   const panoramic = Boolean(lane && values.glow);
-  const padding = composerPadding(values.glow, panoramic);
+  const padding = composerPadding(values.glow, panoramic, glowScale[values.glowHeight]);
   let surface: CanvasLayer | null = null;
-  if (firefly && values.glow)
-    surface = canvas(root, "glow", "-96px auto auto -13%", "126%", "calc(100% + 120px)");
+  if (firefly && values.glow) {
+    const top = 96 * glowScale[values.glowHeight];
+    surface = canvas(root, "glow", `-${top}px auto auto -13%`, "126%", `calc(100% + ${top + 24}px)`);
+  }
   if (!firefly) {
     const { x, top, bottom } = padding;
     // Absolute children use the padding box; include the host's 1px border.
@@ -423,7 +426,7 @@ export function decoratePreview(
 const inputSelector = '[data-testid="message-input-root"]';
 const trackSelector = '[data-testid="composer-track-scroll"]';
 
-type PillColors = { foreground: string; surface0: string };
+type PillColors = { foreground: string; surface1: string };
 
 // The chat track and input live in separate stacking contexts. A higher z-index
 // inside the track cannot put its controls above the input's WebGL canvas.
@@ -442,7 +445,7 @@ function protectPills(track: Layer, canvas: CanvasLayer, colors: PillColors) {
     }
   `;
   track.setAttribute("data-luma-pills", "");
-  track.style.setProperty("--luma-pill-surface", colors.surface0);
+  track.style.setProperty("--luma-pill-surface", colors.surface1);
   track.style.setProperty("--luma-pill-ink", colors.foreground);
   track.prepend(sheet);
 

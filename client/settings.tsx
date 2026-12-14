@@ -13,6 +13,7 @@ import {
   appearance,
   gradientColors,
   gradientIds,
+  glowHeightIds,
   effectIds,
   paletteIds,
   playbackIds,
@@ -43,16 +44,16 @@ function ComposerPreview({
   const { t } = useTranslation(messages);
   const root = useRef<View>(null);
   const card = useRef<View>(null);
-  const { palette: paletteId, effect: effectId, speed, strength, glow, rim, playback } = values;
+  const { palette: paletteId, effect: effectId, speed, strength, glow, glowHeight, rim, playback } = values;
   useEffect(
     () =>
       decoratePreview(
         root.current,
         card.current,
-        { palette: paletteId, effect: effectId, speed, strength, glow, rim, playback },
+        { palette: paletteId, effect: effectId, speed, strength, glow, glowHeight, rim, playback },
         moving,
       ),
-    [paletteId, effectId, speed, strength, glow, rim, playback, moving],
+    [paletteId, effectId, speed, strength, glow, glowHeight, rim, playback, moving],
   );
   const effect = t(`effect.${values.effect}`);
   const palette = t(`palette.${values.palette}`);
@@ -404,6 +405,7 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
         label: t(`palette.${value}`),
         colors: palettes[value],
       })),
+      glowHeight: glowHeightIds.map((value) => ({ value, label: t(`glowHeight.${value}`) })),
       strength: strengthIds.map((value) => ({ value, label: t(`strength.${value}`) })),
       playback: playbackIds.map((value) => ({ value, label: t(`playback.${value}`) })),
     }),
@@ -420,6 +422,8 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
       palette: field("palette"),
       workspaceGradient: field("workspaceGradient"),
       draftBackground: field("draftBackground"),
+      showPill: field("showPill"),
+      glowHeight: field("glowHeight"),
       glow: field("glow"),
       rim: field("rim"),
       strength: field("strength"),
@@ -512,6 +516,22 @@ export function AppearanceSettings({ theme }: PluginSurfaceProps) {
               onValueChange={controls.glow}
             />
           )}
+          {web && (
+            <SettingsSelect
+              label={t("glowHeightLabel")}
+              options={options.glowHeight}
+              value={values.glowHeight}
+              disabled={saving || !values.glow}
+              onValueChange={controls.glowHeight}
+            />
+          )}
+          <SettingsSwitch
+            label={t("showPill")}
+            hint={t("showPillHint")}
+            value={values.showPill}
+            disabled={saving}
+            onValueChange={controls.showPill}
+          />
           {web && (
             <SettingsSwitch
               label={t("rim")}

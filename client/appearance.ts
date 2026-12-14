@@ -5,6 +5,8 @@ export const effectIds = ["firefly", "blend", "breathe", "wave", "curtain"] as c
 export const paletteIds = ["aurora", "dusk", "lagoon", "glacier", "gilded", "orchid"] as const;
 export const strengthIds = ["soft", "medium", "bright"] as const;
 export const playbackIds = ["system", "on", "running", "off"] as const;
+export const glowHeightIds = ["compact", "low", "standard", "tall"] as const;
+export const glowScale = { compact: 0.25, low: 0.5, standard: 1, tall: 1.5 } as const;
 export const speedIds = ["slow", "normal", "fast"] as const;
 const effectStyle = z.enum(effectIds);
 export const migrationError = "Unsupported Luma appearance settings version";
@@ -14,9 +16,9 @@ export const gradientIds = ["linked", "neon", "amber", "grove", "moon"] as const
 export const appearance = defineSettings({
   id: "appearance",
   scope: "device",
-  version: 4,
+  version: 5,
   migrate(values, fromVersion) {
-    if (fromVersion === 3) return values;
+    if (fromVersion === 4 || fromVersion === 3) return values;
     if (fromVersion !== 1 && fromVersion !== 2) throw new Error(migrationError);
     // Both older versions had one retired default style. Keep the other named styles.
     const migrated = z
@@ -37,6 +39,8 @@ export const appearance = defineSettings({
     palette: z.enum(paletteIds).default("lagoon"),
     workspaceGradient: z.enum(gradientIds).default("linked"),
     draftBackground: z.boolean().default(true),
+    showPill: z.boolean().default(false),
+    glowHeight: z.enum(glowHeightIds).default("standard"),
     glow: z.boolean().default(true),
     rim: z.boolean().default(true),
     playback: z.enum(playbackIds).default("on"),
@@ -55,7 +59,7 @@ export const palettes = {
   gilded: ["#af6a3c", "#e5ad51", "#e9d58d"],
   orchid: ["#8857c6", "#c777ce", "#edafc9"],
 } as const;
-export type ComposerAppearance = Omit<Appearance, "draftBackground" | "workspaceGradient">;
+export type ComposerAppearance = Omit<Appearance, "draftBackground" | "workspaceGradient" | "showPill">;
 
 const workspaceColors = {
   neon: ["#45b8f6", "#8454ea", "#e971d4"],

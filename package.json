@@ -25,7 +25,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@getpaseo/plugin": "0.19.1",
+    "@getpaseo/plugin": "0.21.1",
     "@types/react": "~19.2.0",
     "react": "19.2.3",
     "react-native": "0.86.3",

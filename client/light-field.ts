@@ -1,5 +1,5 @@
 import { composerFragment, composerPadding } from "./composer-field";
-import { intensity, type ComposerAppearance } from "./appearance";
+import { glowScale, intensity, type ComposerAppearance } from "./appearance";
 // Positions are in CSS pixels so the dot pitch stays constant across window sizes and DPR.
 const vertex = `#version 300 es
 void main() {
@@ -10,7 +10,7 @@ void main() {
 const fieldHeader = `#version 300 es
 precision highp float;
 uniform vec2 resolution, extent, cursor;
-uniform float phase, panoramic;
+uniform float phase, panoramic, glowScale;
 uniform vec3 teal, violet, rose;
 out vec4 pixel;
 
@@ -35,12 +35,14 @@ const fireflyFragment =
 void main() {
   vec2 uv=gl_FragCoord.xy/resolution;
   vec2 p=vec2(uv.x,1.0-uv.y)*extent;
+  float top=96.*glowScale;
+  float lightY=p.y<top ? p.y/glowScale : p.y-top+96.;
   float t=phase, u=uv.x;
-  vec2 field=vec2(u*3.8, p.y*.011);
+  vec2 field=vec2(u*3.8, lightY*.011);
   float drift=cloud(field+vec2(-t*.14,t*.064));
   float fold=cloud(field*1.7+vec2(drift*1.8,t*.11));
   float horizon=100.0 + 18.0*sin(u*7.8+t*.52)+27.0*(fold-.5);
-  float d=(p.y-horizon)/(37.0+24.0*drift);
+  float d=(lightY-horizon)/(37.0+24.0*drift);
   float mist=exp(-d*d*.64)*(.38+.62*drift);
   float band=exp(-abs(d)*1.9)*(.40+.60*fold);
   float lane=u+.115*sin(t*.55+u*4.0)+.20*(drift-.5);
@@ -57,7 +59,7 @@ void main() {
   float radius=.40+.94*weight;
   float dotShape=1.0-smoothstep(radius-.40,radius+.40,length(p-cell));
   float flecks=dotShape*weight*exp(-d*d*.82);
-  float fade=smoothstep(0.,29.,p.y)*smoothstep(0.,17.,extent.y-p.y);
+  float fade=smoothstep(0.,29.,lightY)*smoothstep(0.,17.,extent.y-p.y);
   if (panoramic < .5) fade*=smoothstep(0.,95.,p.x)*smoothstep(0.,95.,extent.x-p.x);
   float alpha=fade*clamp(.58*mist+.14*band+.78*flecks,0.,.96);
   vec3 color=mix(hue,hue*.58+vec3(.42),clamp(flecks*.9+band*.09,0.,.8));
@@ -154,7 +156,9 @@ export function createLightField(
     extent = loc("extent");
   const cornerRadius = loc("cornerRadius");
   gl.uniform1f(loc("panoramic"), Number(panoramic));
-  const padding = composerPadding(values.glow, panoramic);
+  const scale = glowScale[values.glowHeight];
+  gl.uniform1f(loc("glowScale"), scale);
+  const padding = composerPadding(values.glow, panoramic, scale);
   const topLeft = loc("paddingTopLeft"),
     bottomRight = loc("paddingBottomRight");
   if (values.effect !== "firefly") {

@@ -4,7 +4,7 @@
   "icon": "assets/icon.png",
   "description": "A customization of Luma with composer pill layering and personalized appearance defaults.",
   "requirements": {
-    "paseo": ">=0.18.2"
+    "paseo": ">=0.21.1"
   },
   "translations": {
     "zh-CN": {
