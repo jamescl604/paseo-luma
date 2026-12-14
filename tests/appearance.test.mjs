@@ -176,3 +176,10 @@ test("pointer follows a stroke, fades on exit and clears on pause or a jump", ()
   assert.equal(follow(500, 80, 165, false).strength, 0);
   assert.equal(follow(-10000, -10000, 198, true).strength, 0);
 });
+
+test("only Northern Lights opts into the wider lower feather", () => {
+  const shader = readFileSync(new URL("../client/composer-field.ts", import.meta.url), "utf8");
+  assert.ok(shader.includes('effect === "northern" ?'));
+  assert.ok(shader.includes("#define SOFT_BASE"));
+  assert.ok(shader.includes("lowerFade=smoothstep(0.,clamp(reach*.28,18.,64.),edge)"));
+});

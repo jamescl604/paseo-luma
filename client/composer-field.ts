@@ -117,8 +117,14 @@ void main() {
   float envelope = .67*exp(-.58*broad*broad)+.33*exp(-shoulder*shoulder);
   float topFade=1.-smoothstep(.26,1.,rise/max(1.,reach));
   float edge=rise;
+  float lowerFade=smoothstep(0.,max(1.,min(12.,reach*.2)),edge);
+  #ifdef SOFT_BASE
+    // Northern Lights keeps visible curtain energy below its usual base. Feather
+    // that lower band instead of ending the whole material at Position.
+    lowerFade=smoothstep(0.,clamp(reach*.28,18.,64.),edge);
+  #endif
   float side=panoramic<.5?smoothstep(0.,18.,min(p.x,extent.x-p.x)):1.;
-  float halo = step(.001,reach)*(1.+audio.x*.35+audio.z*.45)*layers.x * side * smoothstep(-.4,1.,d) * topFade * smoothstep(0.,max(1.,min(12.,reach*.2)),edge)
+  float halo = step(.001,reach)*(1.+audio.x*.35+audio.z*.45)*layers.x * side * smoothstep(-.4,1.,d) * topFade * lowerFade
              * envelope * light.a;
   // The rim samples the original material independently of the halo position.
   if (abs(d) < 3.) light = material(vec2(p.x,local.y), vec2(uv.x, local.y/max(size.y,1.)));
@@ -135,6 +141,7 @@ void main() {
 
 export function composerFragment(header: string, effect: keyof typeof materials) {
   const columns = effect === "equalizer" || effect === "cipher" ? "\n#define FIXED_COLUMNS\n" : "";
+  const softBase = effect === "northern" ? "\n#define SOFT_BASE\n" : "";
   const pitch = effect === "snow" || effect === "cipher" ? "\n#define FIXED_PITCH\n" : "";
-  return header + common + columns + pitch + materials[effect] + output;
+  return header + common + columns + pitch + softBase + materials[effect] + output;
 }
