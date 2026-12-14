@@ -172,6 +172,7 @@ function mountOptics(
   const firefly = values.effect === "firefly";
   const panoramic = Boolean(lane && values.glow);
   let glowHeight = values.glowHeight;
+  let position = values.equalizerPosition;
   const padding = composerPadding(values.glow, panoramic);
   let surface: CanvasLayer | null = null;
   if (firefly && values.glow) {
@@ -349,6 +350,7 @@ function mountOptics(
         fieldY,
         glowHeight === 0 ? 0 : Math.min(150, glowHeight + audio.lift),
         audio,
+        position,
       );
       drawRim();
     }
@@ -435,6 +437,10 @@ function mountOptics(
       if (rim) rim.style.opacity = String(power);
       sync();
     },
+    setPosition(next: number) {
+      position = next;
+      sync();
+    },
     setHeight(height: number) {
       glowHeight = height;
       sync();
@@ -453,6 +459,7 @@ export function mountSlider(
   view: View | null,
   label: string,
   accent: string,
+  min: number,
   max: number,
   preview: (height: number) => void,
   commit: (height: number) => void,
@@ -461,7 +468,7 @@ export function mountSlider(
   const host = view as unknown as Layer;
   const input = host.ownerDocument.createElement("input");
   input.setAttribute("type", "range");
-  input.setAttribute("min", "0");
+  input.setAttribute("min", String(min));
   input.setAttribute("max", String(max));
   input.setAttribute("step", "1");
   input.setAttribute("aria-label", label);

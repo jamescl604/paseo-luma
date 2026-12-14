@@ -21,6 +21,8 @@ On desktop and web, click **Luma** at the bottom of the sidebar. Choose an effec
 
 **Flow** gently bends the light and keeps the glow anchored. It is the new default, including when upgrading. Try it with Smoke or Liquid Silk. **Ripple** sends a wave outward on each beat. **Prism** changes the color mix at a steady speed. **Bounce** restores the original vertical movement and acceleration.
 
+With **Equalizer** selected, use **Equalizer position** below the preview to move the bars independently of Glow height. At 0% the bars start at the top of the composer. Try 50% for the middle or 100% for the bottom. Negative values raise them. The composer and its border stay fixed.
+
 Equalizer bars use the same frequency data in every style. Flow changes the bar heights and Code Rain trail lengths while keeping columns straight. Use **Preview a test beat** to try the bars without enabling live music.
 
 ### How music works

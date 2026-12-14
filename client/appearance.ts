@@ -47,9 +47,9 @@ export const gradientIds = ["linked", "neon", "amber", "grove", "moon"] as const
 export const appearance = defineSettings({
   id: "appearance",
   scope: "device",
-  version: 9,
+  version: 10,
   migrate(values, fromVersion) {
-    if (fromVersion === 8 || fromVersion === 7) return values;
+    if (fromVersion === 9 || fromVersion === 8 || fromVersion === 7) return values;
     if (fromVersion >= 1 && fromVersion <= 6) {
       const old = z
         .object({ strength: z.enum(["soft", "medium", "bright"]).default("bright") })
@@ -95,6 +95,7 @@ export const appearance = defineSettings({
     workspaceGradient: z.union([z.enum(gradientIds), customKey]).default("linked"),
     draftBackground: z.boolean().default(true),
     showPill: z.boolean().default(false),
+    equalizerPosition: z.number().int().min(-100).max(100).default(0),
     glowHeight: z.number().int().min(0).max(150).default(100),
     glow: z.boolean().default(true),
     rim: z.boolean().default(true),
@@ -116,7 +117,7 @@ export const palettes = {
 } as const;
 export type ComposerAppearance = Pick<
   Appearance,
-  "glow" | "glowHeight" | "rim" | "playback" | "effect" | "strength" | "speed"
+  "glow" | "equalizerPosition" | "glowHeight" | "rim" | "playback" | "effect" | "strength" | "speed"
 > & { palette: readonly string[]; demo?: boolean; music: MusicSource };
 export type MusicSource = {
   current: {

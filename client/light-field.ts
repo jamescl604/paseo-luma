@@ -196,6 +196,7 @@ export function createLightField(
   const cornerRadius = loc("cornerRadius");
   gl.uniform1f(loc("panoramic"), Number(panoramic));
   const glowHeight = loc("glowHeight");
+  const baseline = values.effect === "equalizer" ? loc("baseline") : null;
   const padding = composerPadding(values.glow, panoramic);
   const topLeft = loc("paddingTopLeft"),
     bottomRight = loc("paddingBottomRight");
@@ -224,7 +225,14 @@ export function createLightField(
       gl.uniform2f(resolution, width, height);
       gl.uniform2f(extent, cssWidth, cssHeight);
     },
-    draw(time: number, x: number, y: number, height: number, frame: ReactionFrame) {
+    draw(
+      time: number,
+      x: number,
+      y: number,
+      height: number,
+      frame: ReactionFrame,
+      position: number,
+    ) {
       const { level, high, beat, bands } = frame;
       gl.uniform3f(audio, level, high, beat);
       gl.uniform3f(reaction, frame.flow, frame.ripple, frame.prism);
@@ -236,6 +244,7 @@ export function createLightField(
       const span = panoramic ? 208 : 96;
       const y0 = y - padding.top - (1 - height / 150) * span * 0.75;
       fluid?.step(time, x / widthCSS, 0.5 + (y0 < 0 ? y0 / 1.5 : y0) / (2 * span), beat);
+      if (baseline) gl.uniform1f(baseline, position / 100);
       gl.uniform1f(glowHeight, height);
       gl.uniform1f(phase, time);
       gl.uniform2f(cursor, x, y);

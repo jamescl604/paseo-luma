@@ -144,5 +144,7 @@
     "bounce": "The original vertical lift and speed boost on each beat."
   },
   "bassDepth": "Bass response",
-  "eqHint": "Six frequency bands drive the bars. Enable music or preview a test beat in Music."
+  "eqHint": "Six frequency bands drive the bars. Enable music or preview a test beat in Music.",
+  "equalizerPosition": "Equalizer position",
+  "positionHint": "Slide left to raise the bars or right to lower them. 0% aligns with the top of the composer and 100% with the bottom."
 }

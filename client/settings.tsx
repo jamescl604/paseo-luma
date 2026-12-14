@@ -48,6 +48,7 @@ type PanelStyles = ReturnType<typeof createStyles>;
 function PercentSlider({
   label,
   accent,
+  min = 0,
   max,
   value,
   disabled,
@@ -57,6 +58,7 @@ function PercentSlider({
 }: {
   label: string;
   accent: string;
+  min?: number;
   max: number;
   value: number;
   disabled: boolean;
@@ -74,6 +76,7 @@ function PercentSlider({
       host.current,
       label,
       accent,
+      min,
       max,
       (n) => {
         setPercent(n);
@@ -83,14 +86,14 @@ function PercentSlider({
     );
     slider.current = control;
     return () => control?.dispose();
-  }, [label, accent, max]);
+  }, [label, accent, min, max]);
   useEffect(() => {
     if (!disabled) {
       setPercent(value);
       callbacks.current.preview?.(value);
     }
     slider.current?.update(value, disabled);
-  }, [value, disabled, label, accent, max]);
+  }, [value, disabled, label, accent, min, max]);
   return (
     <View style={{ gap: 4, opacity: disabled ? 0.6 : 1 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -320,6 +323,7 @@ function ComposerPreview({
   accent,
   music,
   demo,
+  onPosition,
   onIntensity,
   onChange,
 }: {
@@ -330,13 +334,23 @@ function ComposerPreview({
   accent: string;
   music: MusicSource;
   demo: boolean;
+  onPosition: (value: number) => void;
   onIntensity: (value: number) => void;
   onChange: (height: number) => void;
 }) {
   const { t } = useTranslation(messages);
   const root = useRef<View>(null);
   const card = useRef<View>(null);
-  const { effect: effectId, speed, strength, glow, glowHeight, rim, playback } = values;
+  const {
+    effect: effectId,
+    speed,
+    strength,
+    glow,
+    glowHeight,
+    equalizerPosition,
+    rim,
+    playback,
+  } = values;
   const paletteId = paletteColors(values);
   const preview = useRef<ReturnType<typeof decoratePreview>>(undefined);
   useEffect(() => {
@@ -352,6 +366,7 @@ function ComposerPreview({
         strength,
         glow,
         glowHeight,
+        equalizerPosition,
         rim,
         playback,
       },
@@ -359,7 +374,20 @@ function ComposerPreview({
     );
     preview.current = field;
     return () => field?.dispose();
-  }, [music, demo, paletteId, effectId, speed, strength, glow, glowHeight, rim, playback, moving]);
+  }, [
+    music,
+    demo,
+    paletteId,
+    effectId,
+    speed,
+    strength,
+    glow,
+    glowHeight,
+    equalizerPosition,
+    rim,
+    playback,
+    moving,
+  ]);
   const effect = t(`effect.${values.effect}`);
   const palette = isCustom(values.palette)
     ? values.palette.slice(7)
@@ -408,6 +436,22 @@ function ComposerPreview({
         onChange={onChange}
         styles={styles}
       />
+      {effectId === "equalizer" && (
+        <View style={{ gap: 2 }}>
+          <PercentSlider
+            label={t("equalizerPosition")}
+            accent={accent}
+            min={-100}
+            max={100}
+            value={equalizerPosition}
+            disabled={disabled || !glow}
+            preview={(v) => preview.current?.setPosition(v)}
+            onChange={onPosition}
+            styles={styles}
+          />
+          <Text style={styles.caption}>{t("positionHint")}</Text>
+        </View>
+      )}
       <PercentSlider
         label={t("strengthLabel")}
         accent={accent}
@@ -771,6 +815,7 @@ export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
       workspaceGradient: field("workspaceGradient"),
       draftBackground: field("draftBackground"),
       showPill: field("showPill"),
+      equalizerPosition: field("equalizerPosition"),
       glowHeight: field("glowHeight"),
       glow: field("glow"),
       rim: field("rim"),
@@ -811,6 +856,7 @@ export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
           moving={demo || moving}
           disabled={saving}
           accent={theme.colors.accent}
+          onPosition={controls.equalizerPosition}
           onIntensity={controls.strength}
           onChange={controls.glowHeight}
         />

@@ -108,3 +108,15 @@ test("v8 defaults to steady Flow, and only Bounce moves the whole halo", () => {
     assert.ok(frame[reaction] > 0);
   }
 });
+
+test("v9 preserves the original equalizer baseline and supports signed positions", () => {
+  const previous = { effect: "equalizer", glowHeight: 80, strength: 42 };
+  const migrated = appearance.schema.parse(appearance.migrate(previous, 9));
+  assert.equal(migrated.equalizerPosition, 0);
+  for (const equalizerPosition of [-100, -25, 50, 100]) {
+    const next = appearance.schema.parse({ ...migrated, equalizerPosition });
+    assert.deepEqual(next, { ...migrated, equalizerPosition });
+  }
+  for (const equalizerPosition of [-101, 101])
+    assert.equal(appearance.schema.safeParse({ equalizerPosition }).success, false);
+});

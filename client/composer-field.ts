@@ -74,7 +74,7 @@ vec4 material(vec2 p, vec2 uv) {
 
 const output = `
 uniform vec2 paddingTopLeft, paddingBottomRight, layers;
-uniform float cornerRadius;
+uniform float cornerRadius, baseline;
 void main() {
   vec2 p = vec2(gl_FragCoord.x/resolution.x, 1.-gl_FragCoord.y/resolution.y)*extent;
   vec2 size = extent-paddingTopLeft-paddingBottomRight;
@@ -85,6 +85,10 @@ void main() {
   if (d < -2.) {pixel = vec4(0.); return;}
   // Translate the original 150% field. Keep the card SDF and cursor in screen space.
   float offset = (1. - glowHeight / 150.) * mix(72., 156., panoramic);
+  // Translate the bars and their falloff together, leaving the card and rim fixed.
+  // Other materials use the WebGL default of zero for baseline.
+  float shift = baseline * (baseline < 0. ? min(size.y, paddingTopLeft.y*.65) : size.y);
+  offset += shift;
   float lightY = local.y - offset;
   float sampleY = lightY < 0. ? lightY / 1.5 : lightY;
   vec2 uv = vec2(p.x/extent.x, sampleY/max(size.y,1.));
@@ -107,6 +111,7 @@ void main() {
   float t = clamp((p.y-offset)/max(1.,paddingTopLeft.y),0.,1.);
   float topFade = t*t*t*(t*(6.*t-15.)+10.);
   float edge = extent.y-p.y;
+  if (shift < 0.) edge = min(edge,p.y);
   if (panoramic < .5) edge = min(edge,min(p.x,extent.x-p.x));
   float halo = (1.+audio.x*.35+audio.z*.45)*layers.x * smoothstep(0.,25.,glowHeight) * smoothstep(-.4,1.,d) * topFade * smoothstep(0.,18.,edge)
              * envelope * light.a;
