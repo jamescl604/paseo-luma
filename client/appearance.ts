@@ -38,7 +38,7 @@ export function gradientKey(name: string): `custom:${string}` {
 export const reactionIds = ["flow", "ripple", "prism", "bounce"] as const;
 export const playbackIds = ["system", "on", "running", "off"] as const;
 const legacyHeights = { compact: 25, low: 50, standard: 100, tall: 150 } as const;
-export const speedIds = ["slow", "normal", "fast"] as const;
+const oldSpeed = { slow: 33, normal: 51, fast: 100 } as const;
 const effectStyle = z.enum(effectIds);
 export const migrationError = "Unsupported Luma appearance settings version";
 
@@ -47,9 +47,26 @@ export const gradientIds = ["linked", "neon", "amber", "grove", "moon"] as const
 export const appearance = defineSettings({
   id: "appearance",
   scope: "device",
-  version: 10,
+  version: 11,
   migrate(values, fromVersion) {
-    if (fromVersion === 9 || fromVersion === 8 || fromVersion === 7) return values;
+    // Convert preset speeds before the older schema migrations run.
+    if (fromVersion >= 1 && fromVersion <= 10) {
+      const { speed, equalizerPosition, ...rest } = z
+        .object({
+          speed: z.enum(["slow", "normal", "fast"]).default("normal"),
+          equalizerPosition: z.number().default(0),
+          effect: z.string().optional(),
+        })
+        .passthrough()
+        .parse(values);
+      values = {
+        ...rest,
+        speed: oldSpeed[speed],
+        position: rest.effect === "equalizer" ? Math.min(150, 100 - equalizerPosition) : 100,
+      };
+    }
+    if (fromVersion === 10 || fromVersion === 9 || fromVersion === 8 || fromVersion === 7)
+      return values;
     if (fromVersion >= 1 && fromVersion <= 6) {
       const old = z
         .object({ strength: z.enum(["soft", "medium", "bright"]).default("bright") })
@@ -95,14 +112,14 @@ export const appearance = defineSettings({
     workspaceGradient: z.union([z.enum(gradientIds), customKey]).default("linked"),
     draftBackground: z.boolean().default(true),
     showPill: z.boolean().default(false),
-    equalizerPosition: z.number().int().min(-100).max(100).default(0),
+    position: z.number().int().min(0).max(150).default(100),
     glowHeight: z.number().int().min(0).max(150).default(100),
     glow: z.boolean().default(true),
     rim: z.boolean().default(true),
     playback: z.enum(playbackIds).default("on"),
     effect: effectStyle.default("curtain"),
     strength: z.number().int().min(0).max(100).default(92),
-    speed: z.enum(speedIds).default("normal"),
+    speed: z.number().int().min(1).max(100).default(oldSpeed.normal),
   }),
 });
 export type Appearance = z.output<typeof appearance.schema>;
@@ -117,7 +134,7 @@ export const palettes = {
 } as const;
 export type ComposerAppearance = Pick<
   Appearance,
-  "glow" | "equalizerPosition" | "glowHeight" | "rim" | "playback" | "effect" | "strength" | "speed"
+  "glow" | "position" | "glowHeight" | "rim" | "playback" | "effect" | "strength" | "speed"
 > & { palette: readonly string[]; demo?: boolean; music: MusicSource };
 export type MusicSource = {
   current: {
@@ -158,4 +175,10 @@ export function savedOptions(values: Appearance) {
   }));
 }
 
-export const period = { slow: 11000, normal: 7000, fast: 3600 } as const;
+// Interpolate frequency so each saved preset keeps its exact original timing.
+export function period(speed: number) {
+  if (speed <= 33) return (11000 * 33) / speed;
+  const [start, end, lo, hi] = speed <= 51 ? [33, 51, 11000, 7000] : [51, 100, 7000, 3600];
+  const fraction = (speed - start) / (end - start);
+  return 1 / ((1 - fraction) / lo + fraction / hi);
+}

@@ -38,6 +38,10 @@ export function fluidGrid(gl: GL) {
   return {
     step(t: number, x: number, y: number, beat: number) {
       if (t === lastTime) return;
+      // Normalize the integration step to the former 7s cycle at 30 fps.
+      const dt = lastTime < 0 ? 1 : Math.min(2, ((t - lastTime) * 210) / (2 * Math.PI));
+      const velocityDecay = Math.pow(0.96, dt),
+        dyeDecay = Math.pow(0.976, dt);
       lastTime = t;
       for (let i = 0; i < 4; i++)
         inject(
@@ -46,13 +50,13 @@ export function fluidGrid(gl: GL) {
           0.22 * Math.cos(i + t),
           -0.24,
           i % 3,
-          0.62 + beat,
+          (0.62 + beat) * dt,
         );
       if (x >= 0 && x <= 1 && y >= 0 && y <= 1) {
         const dx = lastX < 0 ? 0 : (x - lastX) * w,
           dy = lastX < 0 ? 0 : (y - lastY) * h;
         const m = Math.max(1, Math.hypot(dx, dy) / 3);
-        inject(x * w, y * h, dx / m, dy / m - 0.2, Math.floor(t * 2) % 3, 1.4);
+        inject(x * w, y * h, dx / m, dy / m - 0.2, Math.floor(t * 2) % 3, 1.4 * dt);
       }
       lastX = x;
       lastY = y;
@@ -75,8 +79,8 @@ export function fluidGrid(gl: GL) {
       for (let j = 1; j < h - 1; j++)
         for (let i = 1; i < w - 1; i++) {
           const k = j * w + i,
-            a = Math.max(0, Math.min(w - 1.001, i - u[k])),
-            b = Math.max(0, Math.min(h - 1.001, j - v[k]));
+            a = Math.max(0, Math.min(w - 1.001, i - u[k] * dt)),
+            b = Math.max(0, Math.min(h - 1.001, j - v[k] * dt));
           const l = Math.floor(a) + Math.floor(b) * w,
             f = a % 1,
             g = b % 1;
@@ -85,7 +89,7 @@ export function fluidGrid(gl: GL) {
             dst[c][k] =
               ((1 - g) * ((1 - f) * z[l] + f * z[l + 1]) +
                 g * ((1 - f) * z[l + w] + f * z[l + w + 1])) *
-              (c < 2 ? 0.96 : 0.976);
+              (c < 2 ? velocityDecay : dyeDecay);
             if (c >= 2) pixels[4 * k + c - 2] = 255 * dst[c][k];
           }
         }

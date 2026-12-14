@@ -3,7 +3,6 @@
   "buttonTitle": "Luma 外观设置",
   "preview": "输入框预览",
   "previewLabel": "输入框预览，{{effect}}，{{palette}}",
-  "speedLabel": "动效速度，{{speed}}",
   "speedTitle": "动效速度",
   "loading": "正在读取外观设置…",
   "settingsTitle": "外观设置",
@@ -65,11 +64,6 @@
     "cipher": "代码雨",
     "equalizer": "均衡器",
     "flames": "火焰"
-  },
-  "speed": {
-    "slow": "慢速",
-    "normal": "标准",
-    "fast": "快速"
   },
   "gradient": {
     "linked": "跟随配色",
@@ -145,6 +139,6 @@
   },
   "bassDepth": "低音响应",
   "eqHint": "六个频段驱动音柱。在音乐页开启音乐或预览测试节拍。",
-  "equalizerPosition": "均衡器位置",
-  "positionHint": "向左滑动升高音柱，向右滑动降低音柱。0% 对齐输入框顶部，100% 对齐底部。"
+  "positionHint": "位置从窗格底部（0%）上移至输入框顶部（100%），再进入聊天区（150%）。高度决定特效从该处向上延伸的范围。",
+  "position": "位置"
 }

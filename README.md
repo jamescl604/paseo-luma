@@ -10,18 +10,22 @@ Luma adds a moving halo and a fine illuminated border to the agent composer in P
 
 ## Try Luma Plus
 
-On desktop and web, click **Luma** at the bottom of the sidebar. Choose an effect, shuffle to a different one or toggle **React to music** without leaving the chat. **All Luma settings** opens the full panel. You can also open **Settings → Plugins → Luma Plus**. Height and intensity sit below the preview. The Luma shortcut above the composer is optional and hidden by default.
+On desktop and web, click **Luma** at the bottom of the sidebar. Choose an effect, shuffle to a different one or toggle **React to music** without leaving the chat. **All Luma settings** opens the full panel. You can also open **Settings → Plugins → Luma Plus**. Position, glow height, animation speed and intensity sit below the preview. The Luma shortcut above the composer is optional and hidden by default.
 
 - **Effects** offers 19 styles. Try Nebula or Smoke for drifting clouds, Liquid Silk or Ocean for smooth waves, and Northern Lights or Light Beams for shafts of color. Embers, Plasma and Bokeh emphasize bright details. Move your pointer through Fluid Simulation to stir its three colors. Snowfall layers drifting flakes, Code Rain draws cascading digits, and Flames sends warm plumes up from the composer. Equalizer mirrors six measured frequency bands from bass at the center to treble at the edges. These effects require WebGL2.
 - **Colors** lets you save a custom three-color gradient or extract colors from an image.
 - **Music** offers a silent 120 BPM test in the preview. For live playback, enable **React to music** and check the meter. Start with Electronic for Fluid Simulation, Dance for Plasma, Rock for Embers, Jazz for Liquid Silk, Ambient for Nebula or Lo-fi for Bokeh. These shortcuts set the effect, bass lift, brightness pulse, motion and smoothing. They preserve your palette, sensitivity and audio switch.
 - **Workspace** controls the separate New workspace background and its gradient.
 
+### Place and pace the effect
+
+All 19 composer styles share the same sliders. **Position** sets the bottom edge of the glow. At 0% it sits at the bottom of the chat pane, at 100% it aligns with the top of the composer, and at 150% it starts above the composer. **Glow height** sets the vertical space above that edge, from 0% (hidden) to 150%. The composer and its border stay fixed. Bounce can temporarily extend the height on beats.
+
+**Animation speed** ranges from 1% for a very slow drift to 100% for the former Fast setting. The previous Slow and Standard speeds correspond to 33% and 51%. Music still follows playback in real time.
+
 ### Choose a reaction in Music
 
 **Flow** gently bends the light and keeps the glow anchored. It is the new default, including when upgrading. Try it with Smoke or Liquid Silk. **Ripple** sends a wave outward on each beat. **Prism** changes the color mix at a steady speed. **Bounce** restores the original vertical movement and acceleration.
-
-With **Equalizer** selected, use **Equalizer position** below the preview to move the bars independently of Glow height. At 0% the bars start at the top of the composer. Try 50% for the middle or 100% for the bottom. Negative values raise them. The composer and its border stay fixed.
 
 Equalizer bars use the same frequency data in every style. Flow changes the bar heights and Code Rain trail lengths while keeping columns straight. Use **Preview a test beat** to try the bars without enabling live music.
 
@@ -48,7 +52,7 @@ If you enabled the shortcut, open an agent conversation and click **Luma** above
 The halo spans the width of the chat pane while the border follows the rounded edges of the composer. The desktop and web settings panel previews both the composer and the interactive New workspace background. Click the workspace preview to try a ripple. Settings follow Paseo’s interface language, with English and Simplified Chinese available. Other languages use English. Paseo saves your preferences on each device.
 
 - **Effect.** Fireflies combines a field of fine dots with a moving highlight along the border. It uses WebGL2 for the glow and Canvas 2D for the border, with a soft background gradient on devices without WebGL2. Gradient blends bands of color, Breathing expands and contracts the glow, and Waves sends crests across the composer. Aurora curtains layers softly folded light behind the composer and across the bottom of New workspace. These four effects require WebGL2.
-- **Color and motion.** Choose from six composer color cards (Aurora, Sunset, Lagoon, Glacier, Gilded and Orchid), set the intensity, and adjust the speed to Slow, Standard (default) or Fast. The glow, animated border and interactive background each have their own switch. Agent animation defaults to Always animate and can follow the system’s reduced-motion setting. Choose **Only while the agent is running** to pause each chat’s lighting when its turn finishes or stops. Agent drafts and the composer preview stay still in this mode. You can also choose **Always animate** or **Always still**.
+- **Color and motion.** Choose from six composer color cards (Aurora, Sunset, Lagoon, Glacier, Gilded and Orchid), set the intensity, and adjust the animation speed from 1% to 100%. The glow, animated border and interactive background each have their own switch. Agent animation defaults to Always animate and can follow the system’s reduced-motion setting. Choose **Only while the agent is running** to pause each chat’s lighting when its turn finishes or stops. Agent drafts and the composer preview stay still in this mode. You can also choose **Always animate** or **Always still**.
 - **New workspace.** Leave the gradient on **Match palette** or choose Neon sky, Amber dusk, Forest mist or Indigo moon. Each time you return, the letters slide for about 2.6 seconds before settling, while colored light continues to move beneath them. New workspace and its preview always animate while the interactive background is enabled. The background requires WebGL2. Wide layouts also show it in new agent drafts.
 
 ## Install from a local directory

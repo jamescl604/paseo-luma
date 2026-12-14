@@ -3,7 +3,6 @@
   "buttonTitle": "Luma appearance settings",
   "preview": "Composer preview",
   "previewLabel": "Composer preview, {{effect}}, {{palette}}",
-  "speedLabel": "Animation speed, {{speed}}",
   "speedTitle": "Animation speed",
   "loading": "Loading appearance settings…",
   "settingsTitle": "Appearance settings",
@@ -65,11 +64,6 @@
     "cipher": "Code Rain",
     "equalizer": "Equalizer",
     "flames": "Flames"
-  },
-  "speed": {
-    "slow": "Slow",
-    "normal": "Standard",
-    "fast": "Fast"
   },
   "gradient": {
     "linked": "Match palette",
@@ -145,6 +139,6 @@
   },
   "bassDepth": "Bass response",
   "eqHint": "Six frequency bands drive the bars. Enable music or preview a test beat in Music.",
-  "equalizerPosition": "Equalizer position",
-  "positionHint": "Slide left to raise the bars or right to lower them. 0% aligns with the top of the composer and 100% with the bottom."
+  "positionHint": "Position starts at the bottom of the pane (0%), reaches the top of the composer (100%) and continues into chat (150%). Height sets how far the effect rises from there.",
+  "position": "Position"
 }

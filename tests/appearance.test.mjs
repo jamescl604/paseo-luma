@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { appearance, effectIds } from "../client/appearance.ts";
+import { appearance, effectIds, period } from "../client/appearance.ts";
+import { glowBounds } from "../client/geometry.ts";
 import { response } from "../client/response.ts";
 import { effects } from "../client/effects.ts";
 import { fluidGrid } from "../client/fluid.ts";
@@ -109,14 +110,46 @@ test("v8 defaults to steady Flow, and only Bounce moves the whole halo", () => {
   }
 });
 
-test("v9 preserves the original equalizer baseline and supports signed positions", () => {
-  const previous = { effect: "equalizer", glowHeight: 80, strength: 42 };
-  const migrated = appearance.schema.parse(appearance.migrate(previous, 9));
-  assert.equal(migrated.equalizerPosition, 0);
-  for (const equalizerPosition of [-100, -25, 50, 100]) {
-    const next = appearance.schema.parse({ ...migrated, equalizerPosition });
-    assert.deepEqual(next, { ...migrated, equalizerPosition });
+test("legacy speeds retain their exact cycle lengths and the slider is monotone", () => {
+  for (const [speed, ms] of [
+    ["slow", 11000],
+    ["normal", 7000],
+    ["fast", 3600],
+  ]) {
+    const next = appearance.schema.parse(appearance.migrate({ speed }, 10));
+    assert.ok(Math.abs(period(next.speed) - ms) < 0.001);
   }
-  for (const equalizerPosition of [-101, 101])
-    assert.equal(appearance.schema.safeParse({ equalizerPosition }).success, false);
+  for (let i = 2; i <= 100; i++) assert.ok(period(i) < period(i - 1));
+  assert.ok(period(1) > 300000);
+});
+test("legacy offsets apply only when migrating an active equalizer", () => {
+  for (const [effect, offset, position] of [
+    ["equalizer", 85, 15],
+    ["equalizer", -100, 150],
+    ["snow", 85, 100],
+  ]) {
+    const old = { effect, equalizerPosition: offset, glowHeight: 68 };
+    const next = appearance.schema.parse(appearance.migrate(old, 10));
+    assert.equal(next.position, position);
+    assert.equal(next.glowHeight, 68);
+  }
+});
+test("height never moves the baseline in preview or chat", () => {
+  for (const panoramic of [false, true]) {
+    const unit = panoramic ? 208 : 96,
+      top = 2 * unit,
+      bottom = top + 160;
+    for (const [position, base] of [
+      [0, bottom],
+      [50, top + 80],
+      [100, top],
+      [150, top - unit * 0.5],
+    ])
+      for (const height of [0, 25, 100, 150]) {
+        const bounds = glowBounds(panoramic, bottom, position, height);
+        assert.equal(bounds.base, base);
+        assert.equal(bounds.span, (unit * height) / 100);
+        assert.ok(bounds.base >= bounds.span);
+      }
+  }
 });

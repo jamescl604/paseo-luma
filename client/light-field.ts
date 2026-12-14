@@ -1,3 +1,4 @@
+import { glowBounds } from "./geometry";
 import type { ReactionFrame } from "./response";
 import { fluidGrid } from "./fluid";
 import { composerFragment, composerPadding } from "./composer-field";
@@ -12,7 +13,7 @@ void main() {
 const fieldHeader = `#version 300 es
 precision highp float;
 uniform vec2 resolution, extent, cursor;
-uniform float phase, panoramic, glowHeight;
+uniform float phase, panoramic, baseline, reach;
 uniform vec3 audio, reaction, lows, highs;
 uniform float ringAge;
 uniform vec3 teal, violet, rose;
@@ -54,9 +55,10 @@ const fireflyFragment =
 void main() {
   vec2 uv=gl_FragCoord.xy/resolution;
   vec2 p=vec2(uv.x,1.0-uv.y)*extent;
-  vec2 driftXY=currentAt(p);
-  float shifted=p.y+driftXY.y-(1.-glowHeight/150.)*72.;
-  float lightY=shifted<144. ? shifted/1.5 : shifted-48.;
+  float rise=baseline-p.y;
+  if(rise<=0.||rise>=reach){pixel=vec4(0.);return;}
+  vec2 driftXY=currentAt(vec2(p.x,-rise));
+  float lightY=96.*(1.-rise/max(1.,reach))+driftXY.y;
   float t=phase, u=uv.x+driftXY.x/extent.x;
   vec2 field=vec2(u*3.8, lightY*.011);
   float drift=cloud(field+vec2(-t*.14,t*.064));
@@ -79,9 +81,9 @@ void main() {
   float radius=.40+.94*weight;
   float dotShape=1.0-smoothstep(radius-.40,radius+.40,length(p-cell));
   float flecks=dotShape*weight*exp(-d*d*.82);
-  float fade=smoothstep(0.,29.,lightY)*smoothstep(0.,17.,extent.y-p.y);
+  float fade=smoothstep(0.,.38,1.-rise/max(1.,reach))*smoothstep(0.,max(1.,min(12.,reach*.2)),rise);
   if (panoramic < .5) fade*=smoothstep(0.,95.,p.x)*smoothstep(0.,95.,extent.x-p.x);
-  float alpha=fade*smoothstep(0.,25.,glowHeight)*clamp(.58*mist+.14*band+.78*flecks,0.,.96);
+  float alpha=fade*clamp(.58*mist+.14*band+.78*flecks,0.,.96);
   vec3 color=mix(hue,hue*.58+vec3(.42),clamp(flecks*.9+band*.09,0.,.8));
   color=tintMusic(color,u);
   pixel=vec4(color*alpha,alpha)*(1.+audio.x*.35+audio.z*.45);
@@ -195,8 +197,9 @@ export function createLightField(
   let widthCSS = 1;
   const cornerRadius = loc("cornerRadius");
   gl.uniform1f(loc("panoramic"), Number(panoramic));
-  const glowHeight = loc("glowHeight");
-  const baseline = values.effect === "equalizer" ? loc("baseline") : null;
+  const reach = loc("reach"),
+    baseline = loc("baseline");
+  let bottom = 0;
   const padding = composerPadding(values.glow, panoramic);
   const topLeft = loc("paddingTopLeft"),
     bottomRight = loc("paddingBottomRight");
@@ -216,9 +219,11 @@ export function createLightField(
       radius: number,
       left: number,
       right: number,
+      gap = padding.bottom,
     ) {
+      bottom = cssHeight;
       gl.uniform2f(topLeft, left, padding.top);
-      gl.uniform2f(bottomRight, right, padding.bottom);
+      gl.uniform2f(bottomRight, right, gap);
       widthCSS = cssWidth;
       gl.viewport(0, 0, width, height);
       gl.uniform1f(cornerRadius, radius);
@@ -241,11 +246,10 @@ export function createLightField(
         gl.uniform3f(lo, bands[0], bands[1], bands[2]);
         gl.uniform3f(hi, bands[3], bands[4], bands[5]);
       }
-      const span = panoramic ? 208 : 96;
-      const y0 = y - padding.top - (1 - height / 150) * span * 0.75;
-      fluid?.step(time, x / widthCSS, 0.5 + (y0 < 0 ? y0 / 1.5 : y0) / (2 * span), beat);
-      if (baseline) gl.uniform1f(baseline, position / 100);
-      gl.uniform1f(glowHeight, height);
+      const { base, span } = glowBounds(panoramic, bottom, position, height);
+      fluid?.step(time, x / widthCSS, 0.5 + (y - base) / (2 * Math.max(1, span)), beat);
+      gl.uniform1f(baseline, base);
+      gl.uniform1f(reach, span);
       gl.uniform1f(phase, time);
       gl.uniform2f(cursor, x, y);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -20,7 +20,6 @@ import {
   reactionIds,
   paletteIds,
   playbackIds,
-  speedIds,
   savedOptions,
   gradientKey,
   isCustom,
@@ -323,6 +322,7 @@ function ComposerPreview({
   accent,
   music,
   demo,
+  onSpeed,
   onPosition,
   onIntensity,
   onChange,
@@ -334,6 +334,7 @@ function ComposerPreview({
   accent: string;
   music: MusicSource;
   demo: boolean;
+  onSpeed: (value: number) => void;
   onPosition: (value: number) => void;
   onIntensity: (value: number) => void;
   onChange: (height: number) => void;
@@ -341,16 +342,7 @@ function ComposerPreview({
   const { t } = useTranslation(messages);
   const root = useRef<View>(null);
   const card = useRef<View>(null);
-  const {
-    effect: effectId,
-    speed,
-    strength,
-    glow,
-    glowHeight,
-    equalizerPosition,
-    rim,
-    playback,
-  } = values;
+  const { effect: effectId, speed, strength, glow, glowHeight, position, rim, playback } = values;
   const paletteId = paletteColors(values);
   const preview = useRef<ReturnType<typeof decoratePreview>>(undefined);
   useEffect(() => {
@@ -366,7 +358,7 @@ function ComposerPreview({
         strength,
         glow,
         glowHeight,
-        equalizerPosition,
+        position,
         rim,
         playback,
       },
@@ -383,7 +375,7 @@ function ComposerPreview({
     strength,
     glow,
     glowHeight,
-    equalizerPosition,
+    position,
     rim,
     playback,
     moving,
@@ -426,93 +418,63 @@ function ComposerPreview({
           </View>
         </View>
       </View>
-      <PercentSlider
-        label={t("glowHeightLabel")}
-        accent={accent}
-        max={150}
-        value={glowHeight}
-        disabled={disabled || !glow}
-        preview={(v) => preview.current?.setHeight(v)}
-        onChange={onChange}
-        styles={styles}
-      />
-      {effectId === "equalizer" && (
-        <View style={{ gap: 2 }}>
-          <PercentSlider
-            label={t("equalizerPosition")}
-            accent={accent}
-            min={-100}
-            max={100}
-            value={equalizerPosition}
-            disabled={disabled || !glow}
-            preview={(v) => preview.current?.setPosition(v)}
-            onChange={onPosition}
-            styles={styles}
-          />
-          <Text style={styles.caption}>{t("positionHint")}</Text>
+      <View style={{ gap: 10 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
+          <View style={{ flexGrow: 1, flexBasis: 205 }}>
+            <PercentSlider
+              label={t("position")}
+              accent={accent}
+              max={150}
+              value={position}
+              disabled={disabled || !glow}
+              preview={(v) => preview.current?.setPosition(v)}
+              onChange={onPosition}
+              styles={styles}
+            />
+          </View>
+          <View style={{ flexGrow: 1, flexBasis: 205 }}>
+            <PercentSlider
+              label={t("glowHeightLabel")}
+              accent={accent}
+              max={150}
+              value={glowHeight}
+              disabled={disabled || !glow}
+              preview={(v) => preview.current?.setHeight(v)}
+              onChange={onChange}
+              styles={styles}
+            />
+          </View>
         </View>
-      )}
-      <PercentSlider
-        label={t("strengthLabel")}
-        accent={accent}
-        max={100}
-        value={strength}
-        disabled={disabled}
-        preview={(v) => preview.current?.setIntensity(v)}
-        onChange={onIntensity}
-        styles={styles}
-      />
+        <Text style={styles.caption}>{t("positionHint")}</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
+          <View style={{ flexGrow: 1, flexBasis: 205 }}>
+            <PercentSlider
+              label={t("speedTitle")}
+              accent={accent}
+              min={1}
+              max={100}
+              value={speed}
+              disabled={disabled}
+              preview={(v) => preview.current?.setSpeed(v)}
+              onChange={onSpeed}
+              styles={styles}
+            />
+          </View>
+          <View style={{ flexGrow: 1, flexBasis: 205 }}>
+            <PercentSlider
+              label={t("strengthLabel")}
+              accent={accent}
+              max={100}
+              value={strength}
+              disabled={disabled}
+              preview={(v) => preview.current?.setIntensity(v)}
+              onChange={onIntensity}
+              styles={styles}
+            />
+          </View>
+        </View>
+      </View>
     </>
-  );
-}
-
-function SpeedControl({
-  styles,
-  value,
-  disabled,
-  onChange,
-}: {
-  styles: PanelStyles;
-  value: Appearance["speed"];
-  disabled: boolean;
-  onChange: (speed: Appearance["speed"]) => void;
-}) {
-  const { t } = useTranslation(messages);
-  const buttons = useMemo(
-    () =>
-      speedIds.map((id) => {
-        const selected = value === id;
-        return {
-          label: t(`speed.${id}`),
-          value: id,
-          state: { selected, disabled },
-          press: () => onChange(id),
-          style: ({ pressed }: { pressed: boolean }) => [
-            styles.segment,
-            selected && styles.selected,
-            (pressed || disabled) && styles.dimmed,
-          ],
-          labelStyle: selected ? styles.selectedLabel : styles.segmentLabel,
-        };
-      }),
-    [value, disabled, onChange, styles, t],
-  );
-  return (
-    <View style={styles.speedTrack}>
-      {buttons.map((button) => (
-        <Pressable
-          key={button.value}
-          accessibilityRole="button"
-          accessibilityLabel={t("speedLabel", { speed: button.label })}
-          accessibilityState={button.state}
-          disabled={disabled}
-          onPress={button.press}
-          style={button.style}
-        >
-          <Text style={button.labelStyle}>{button.label}</Text>
-        </Pressable>
-      ))}
-    </View>
   );
 }
 
@@ -696,8 +658,8 @@ function createStyles({ colors }: Theme) {
       borderRadius: 16,
       paddingHorizontal: 20,
       paddingTop: 14,
-      paddingBottom: 20,
-      gap: 82,
+      paddingBottom: 24,
+      gap: 155,
     },
     workspacePreview: {
       height: 158,
@@ -756,24 +718,6 @@ function createStyles({ colors }: Theme) {
       gap: 4,
     },
     gradientName: { flexShrink: 1, color: colors.foreground, fontSize: 12 },
-    speedTrack: {
-      backgroundColor: colors.surface2,
-      flexDirection: "row",
-      padding: 3,
-      borderRadius: 12,
-      gap: 3,
-    },
-    segment: {
-      flex: 1,
-      minHeight: 44,
-      paddingHorizontal: 4,
-      justifyContent: "center",
-      alignItems: "center",
-      borderRadius: 9,
-    },
-    segmentLabel: { color: colors.foreground, fontSize: 14, fontWeight: "600" },
-    selectedLabel: { color: colors.surface0, fontSize: 14, fontWeight: "600" },
-    selected: { backgroundColor: colors.foreground },
     dimmed: { opacity: 0.55 },
   });
 }
@@ -815,7 +759,7 @@ export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
       workspaceGradient: field("workspaceGradient"),
       draftBackground: field("draftBackground"),
       showPill: field("showPill"),
-      equalizerPosition: field("equalizerPosition"),
+      position: field("position"),
       glowHeight: field("glowHeight"),
       glow: field("glow"),
       rim: field("rim"),
@@ -856,7 +800,8 @@ export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
           moving={demo || moving}
           disabled={saving}
           accent={theme.colors.accent}
-          onPosition={controls.equalizerPosition}
+          onSpeed={controls.speed}
+          onPosition={controls.position}
           onIntensity={controls.strength}
           onChange={controls.glowHeight}
         />
@@ -1066,14 +1011,20 @@ export function AppearanceSettings({ theme, host }: PluginSurfaceProps) {
               )}
             </SettingsCard>
           </SettingsSection>
-          <SettingsSection title={t("speedTitle")}>
-            <SpeedControl
-              styles={styles}
-              value={values.speed}
-              disabled={saving}
-              onChange={controls.speed}
-            />
-          </SettingsSection>
+          {!web && (
+            <SettingsCard>
+              <SettingsSelect
+                label={t("speedTitle")}
+                value={String(values.speed)}
+                disabled={saving}
+                options={Array.from({ length: 100 }, (_, i) => ({
+                  label: i + 1 + "%",
+                  value: String(i + 1),
+                }))}
+                onValueChange={(v) => controls.speed(Number(v))}
+              />
+            </SettingsCard>
+          )}
           <SettingsSection title={t("playbackTitle")}>
             <SettingsCard>
               <SettingsSelect

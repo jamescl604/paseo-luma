@@ -1,3 +1,4 @@
+import { glowBounds } from "./geometry";
 import { response } from "./response";
 import { atlasColumns, atlasRows, createDraftField, glyphs } from "./draft-field";
 import { composerPadding } from "./composer-field";
@@ -172,11 +173,12 @@ function mountOptics(
   const firefly = values.effect === "firefly";
   const panoramic = Boolean(lane && values.glow);
   let glowHeight = values.glowHeight;
-  let position = values.equalizerPosition;
+  let position = values.position;
+  let speed = values.speed;
   const padding = composerPadding(values.glow, panoramic);
   let surface: CanvasLayer | null = null;
   if (firefly && values.glow) {
-    const top = 144;
+    const top = padding.top;
     surface = canvas(
       root,
       "glow",
@@ -272,10 +274,14 @@ function mountOptics(
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     let leftPad = padding.x,
       rightPad = padding.x;
+    let gap = padding.bottom;
     if (surface && lane && values.glow) {
       const bounds = lane.getBoundingClientRect();
       const owner = firefly ? root : card;
       const box = owner.getBoundingClientRect();
+      const paneBounds = pane?.getBoundingClientRect() ?? bounds;
+      gap = Math.max(0, Math.round(paneBounds.top + paneBounds.height - box.top - box.height));
+      surface.style.height = `calc(100% + ${padding.top + gap + (firefly ? 0 : 2)}px)`;
       leftPad = box.left - bounds.left;
       rightPad = bounds.right - box.right;
       surface.style.left = `${-leftPad - owner.clientLeft}px`;
@@ -300,6 +306,7 @@ function mountOptics(
           parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0,
           leftPad,
           rightPad,
+          gap,
         );
       else {
         width = w;
@@ -339,11 +346,15 @@ function mountOptics(
         last === null ? 33 : Math.min(160, now - last),
       );
       if (last !== null && moving)
-        phase += (Math.min(now - last, 160) * 6.28 * audio.speed) / period[values.speed];
+        phase += (Math.min(now - last, 160) * 6.28 * audio.speed) / period(speed);
       last = now;
       if (dirty) resize();
-      if (!field && surface && firefly)
-        surface.style.opacity = String(power * Math.min(1, glowHeight / 25));
+      if (!field && surface && firefly) {
+        const { base, span } = glowBounds(panoramic, surface.clientHeight, position, glowHeight);
+        surface.style.backgroundSize = "100% " + span + "px";
+        surface.style.backgroundPosition = "0px " + (base - span) + "px";
+        surface.style.backgroundRepeat = "no-repeat";
+      }
       field?.draw(
         phase,
         fieldX,
@@ -394,6 +405,8 @@ function mountOptics(
   surface?.addEventListener("webglcontextlost", lost);
   surface?.addEventListener("webglcontextrestored", restored);
   const sizes = new ResizeObserver(refresh);
+  const pane = lane?.closest('[data-testid^="workspace-pane-"]');
+  if (pane && pane !== lane) sizes.observe(pane);
   sizes.observe(card);
   if (lane) sizes.observe(lane);
   if (surface) sizes.observe(surface);
@@ -435,6 +448,10 @@ function mountOptics(
       power = percent / 100;
       if (surface) surface.style.opacity = String(power);
       if (rim) rim.style.opacity = String(power);
+      sync();
+    },
+    setSpeed(next: number) {
+      speed = next;
       sync();
     },
     setPosition(next: number) {
@@ -917,7 +934,7 @@ export function mountDraftField(
         lighting = { palette, lamps, strength, curtain };
         renderer?.setColors(palette, lamps, strength / 100, curtain);
       }
-      pace = period[speed] / period.normal;
+      pace = period(speed) / period(51);
       if (animate !== moving) {
         moving = animate;
         if (context === "new-workspace") canvas.style.webkitAppRegion = moving ? "no-drag" : "";

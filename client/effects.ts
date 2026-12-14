@@ -130,17 +130,17 @@ export const effects = {
     int i=int(band);
     float energy=mix(levels[i],levels[i+1],fract(band));
     float variation=.84+.16*sin(col*3.72+t*.86)+reaction.x*.15*sin(lane*8.-t)+.18*rippleAt(uv.x);
-    float y=h-.5*(1.-glowHeight/150.);
-    float reach=(.12+.045*sin(col*.65+t*1.3)+1.24*sqrt(energy))*variation;
+    float y=h;
+    float barHeight=(.12+.045*sin(col*.65+t*1.3)+1.24*sqrt(energy))*variation;
     float edge=abs(fract(uv.x*bins)-.5);
     float led=1.-smoothstep(.37,.46,edge);
     float stripes=.45+.55*smoothstep(.08,.24,fract(y*18.));
-    float top=exp(-abs(y-reach)*65.);
-    float bar=(1.-smoothstep(reach-.012,reach+.012,y))*smoothstep(-.04,.03,y);
+    float top=exp(-abs(y-barHeight)*65.);
+    float bar=(1.-smoothstep(barHeight-.012,barHeight+.012,y))*smoothstep(-.04,.03,y);
     vec3 hue=spectrum(clamp(lane*.65+max(y,0.)*.45,0.,1.));
     return vec4(mix(hue,vec3(1.),top*.78),.055+led*(bar*stripes*1.55+top*1.6)+bar*.2);`),
   flames: wrap(`
-    float y=h-.5*(1.-glowHeight/150.);
+    float y=h;
     vec2 flame=vec2(x*17.,y*2.8-t*1.35);
     float curl=cloud(flame*.63+vec2(t*.27,0.));
     flame.x+=3.8*(curl-.5)+.36*sin(y*7.-t*1.3);

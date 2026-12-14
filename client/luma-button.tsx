@@ -22,15 +22,14 @@ export function makeLumaItem(openSettings: () => void) {
     const values = settings.status === "ready" ? settings.values : undefined;
     const music = useMusicSource(values);
     const palette = values && paletteColors(values);
-    const { glow, glowHeight, equalizerPosition, rim, playback, effect, strength, speed } =
-      values ?? {};
+    const { glow, glowHeight, position, rim, playback, effect, strength, speed } = values ?? {};
     const moving = usePlayback(playback, running);
     const composer = useMemo(() => {
       if (
         palette === undefined ||
         glow === undefined ||
         glowHeight === undefined ||
-        equalizerPosition === undefined ||
+        position === undefined ||
         rim === undefined ||
         playback === undefined ||
         effect === undefined ||
@@ -43,14 +42,14 @@ export function makeLumaItem(openSettings: () => void) {
         palette,
         glow,
         glowHeight,
-        equalizerPosition,
+        position,
         rim,
         playback,
         effect,
         strength,
         speed,
       };
-    }, [palette, glow, glowHeight, equalizerPosition, rim, playback, effect, strength, speed]);
+    }, [palette, glow, glowHeight, position, rim, playback, effect, strength, speed]);
     const { foreground, surface1 } = theme.colors;
     const decoration = useRef<ReturnType<typeof decorateComposer>>(undefined);
     useEffect(() => {
@@ -75,7 +74,7 @@ export function makeLumaItem(openSettings: () => void) {
             progress.setValue(0);
             const sweep = Animated.timing(progress, {
               toValue: 1,
-              duration: period[speed] / 7,
+              duration: period(speed) / 7,
               easing: Easing.inOut(Easing.cubic),
               useNativeDriver: Platform.OS !== "web",
               isInteraction: false,

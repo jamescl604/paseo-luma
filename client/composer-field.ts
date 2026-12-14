@@ -2,7 +2,7 @@ import { effects } from "./effects";
 import { auroraCurtain } from "./aurora-curtain";
 
 export function composerPadding(glow: boolean, panoramic: boolean) {
-  return glow ? { x: 64, top: panoramic ? 312 : 144, bottom: 24 } : { x: 0, top: 0, bottom: 0 };
+  return glow ? { x: 64, top: panoramic ? 416 : 192, bottom: 24 } : { x: 0, top: 0, bottom: 0 };
 }
 
 // All distances here are in logical pixels. Both the outline and the surrounding
@@ -74,7 +74,7 @@ vec4 material(vec2 p, vec2 uv) {
 
 const output = `
 uniform vec2 paddingTopLeft, paddingBottomRight, layers;
-uniform float cornerRadius, baseline;
+uniform float cornerRadius;
 void main() {
   vec2 p = vec2(gl_FragCoord.x/resolution.x, 1.-gl_FragCoord.y/resolution.y)*extent;
   vec2 size = extent-paddingTopLeft-paddingBottomRight;
@@ -83,22 +83,21 @@ void main() {
   float d = roundedDistance(local-size*.5, size*.5, r);
   float aa = max(.36,.55*fwidth(d));
   if (d < -2.) {pixel = vec4(0.); return;}
-  // Translate the original 150% field. Keep the card SDF and cursor in screen space.
-  float offset = (1. - glowHeight / 150.) * mix(72., 156., panoramic);
-  // Translate the bars and their falloff together, leaving the card and rim fixed.
-  // Other materials use the WebGL default of zero for baseline.
-  float shift = baseline * (baseline < 0. ? min(size.y, paddingTopLeft.y*.65) : size.y);
-  offset += shift;
-  float lightY = local.y - offset;
-  float sampleY = lightY < 0. ? lightY / 1.5 : lightY;
+  // Clip the light independently from the card and its rim.
+  float rise=baseline-p.y;
+  if(abs(d)>=3. && (rise<=0. || rise>=reach)){pixel=vec4(0.);return;}
+  float sampleY=-rise*mix(96.,208.,panoramic)/max(1.,reach);
   vec2 uv = vec2(p.x/extent.x, sampleY/max(size.y,1.));
   vec2 drift=currentAt(vec2(p.x,sampleY));
   #ifdef FIXED_COLUMNS
     drift=vec2(0.);
   #endif
-  vec4 light = material(vec2(p.x,sampleY)+drift, uv+drift/vec2(extent.x,max(size.y,1.)));
-  // Anchor the light to the top of the composer in CSS pixels. The same cross
-  // section runs behind the card and out to each pane edge, including in preview.
+  // Keep individual snowflakes and glyphs at a fixed physical size.
+  #ifdef FIXED_PITCH
+    vec4 light=material(vec2(p.x,-rise)+drift,uv);
+  #else
+    vec4 light=material(vec2(p.x,sampleY)+drift,uv+drift/vec2(extent.x,max(size.y,1.)));
+  #endif
   float bend = sin(uv.x*8.6-phase*.72);
   float roll = sin(uv.x*4.3+phase*.48);
   float crestY = 14.+20.*bend+9.*roll;
@@ -107,13 +106,10 @@ void main() {
   float broad = dy/(spread+8.*roll);
   float shoulder = (sampleY-(22.-18.*roll))/86.;
   float envelope = .67*exp(-.58*broad*broad)+.33*exp(-shoulder*shoulder);
-  // Bring the upper tail up from zero with a flat slope at both ends.
-  float t = clamp((p.y-offset)/max(1.,paddingTopLeft.y),0.,1.);
-  float topFade = t*t*t*(t*(6.*t-15.)+10.);
-  float edge = extent.y-p.y;
-  if (shift < 0.) edge = min(edge,p.y);
-  if (panoramic < .5) edge = min(edge,min(p.x,extent.x-p.x));
-  float halo = (1.+audio.x*.35+audio.z*.45)*layers.x * smoothstep(0.,25.,glowHeight) * smoothstep(-.4,1.,d) * topFade * smoothstep(0.,18.,edge)
+  float topFade=1.-smoothstep(.26,1.,rise/max(1.,reach));
+  float edge=rise;
+  float side=panoramic<.5?smoothstep(0.,18.,min(p.x,extent.x-p.x)):1.;
+  float halo = step(.001,reach)*(1.+audio.x*.35+audio.z*.45)*layers.x * side * smoothstep(-.4,1.,d) * topFade * smoothstep(0.,max(1.,min(12.,reach*.2)),edge)
              * envelope * light.a;
   // The rim samples the original material independently of the halo position.
   if (abs(d) < 3.) light = material(vec2(p.x,local.y), vec2(uv.x, local.y/max(size.y,1.)));
@@ -130,5 +126,6 @@ void main() {
 
 export function composerFragment(header: string, effect: keyof typeof materials) {
   const columns = effect === "equalizer" || effect === "cipher" ? "\n#define FIXED_COLUMNS\n" : "";
-  return header + common + columns + materials[effect] + output;
+  const pitch = effect === "snow" || effect === "cipher" ? "\n#define FIXED_PITCH\n" : "";
+  return header + common + columns + pitch + materials[effect] + output;
 }
